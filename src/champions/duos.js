@@ -2,6 +2,7 @@
 //   power: phần góp của mỗi người, Combat Engine tự cộng công của cả hai. Mục tiêu và hiệu ứng ghi như champions.js
 //   Cảnh diễn ở animations/duoShow.js, hình khổng lồ cần nạp thêm ở DUO_KEYS trong assets/godArt.js
 export const DUO_FROM = 2; // hiệp sớm nhất được hợp kích
+export const DUO_ENERGY = 45; // nộ mỗi người nhận sau khi hợp kích, cũng là bước dẫn tới hợp thể (fusions.js)
 export const DUO_REST = 3; // mỗi cặp nghỉ bấy nhiêu hiệp rồi mới dùng lại được
 
 const hit = (power, more) => ({ kind: 'damage', power, ...more });

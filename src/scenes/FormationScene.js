@@ -3,12 +3,13 @@ import Phaser from 'phaser';
 import { FONT, frame, FOOT, HEAD, SLACK } from '../config.js';
 import { championById } from '../champions/champions.js';
 import { duosIn, mateOf } from '../champions/duos.js';
+import { fusionsIn } from '../champions/fusions.js';
 import { backdrop, button, notice, panel } from '../components/ui.js';
 import { card, emptySlot, tappable } from '../components/Card.js';
 import { navBar, playerBar } from '../components/hud.js';
 import { music, play } from '../audio/sound.js';
 import { STAGES } from '../progress/stages.js';
-import { save, store, isAway } from '../progress/save.js';
+import { allySlots, save, store, isAway } from '../progress/save.js';
 
 // Tâm của ô i trên bàn xếp: 0-2 hàng trước, 3-5 hàng sau
 const MORE = SLACK >= 190 ? 182 : 0, PER_PAGE = MORE ? 18 : 12, GAP = (SLACK - MORE) / 3;
@@ -50,7 +51,8 @@ export class FormationScene extends Phaser.Scene {
     const pairs = duosIn(save.team), thread = this.add.graphics();
     pairs.forEach(({ pair }, i) => { const [a, b] = pair.map((id) => slotAt(save.team.indexOf(id))); for (const [w, color, alpha] of [[20, 0xff8a1a, 0.35], [9, 0xffb04a, 1], [3, 0xffffff, 1]]) thread.lineStyle(w, color, alpha).lineBetween(a.x, a.y + i * 14 - 14, b.x, b.y + i * 14 - 14); });
     this.board.add(thread);
-    this.hint.setText(pairs.length ? `Hợp kích: ${pairs.map((d) => d.name).join(', ')}` : 'Kéo thẻ để đổi vị trí. Kéo xuống dưới để cho nghỉ.').setColor(pairs.length ? '#ffc860' : '#f0d8b0');
+    const forms = fusionsIn(allySlots()); // cặp đã đủ bậc và thần binh để hợp thể
+    this.hint.setText(pairs.length ? `Hợp kích: ${pairs.map((d) => d.name).join(', ')}${forms.length ? `. Hợp thể được: ${forms.map((f) => f.name).join(', ')}` : ''}` : 'Kéo thẻ để đổi vị trí. Kéo xuống dưới để cho nghỉ.').setColor(pairs.length ? '#ffc860' : '#f0d8b0');
     this.hint.setScale(Math.min(1, 680 / this.hint.width));
     save.team.forEach((id, i) => {
       const { x, y } = slotAt(i);

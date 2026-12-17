@@ -8,6 +8,7 @@ import { THEMES, bloom, landActive, landUltimate, nameplate, openActive, openUlt
 import { CLIMAX } from './climax.js';
 import { ACTIVES, ACTIVE_HITS } from './actives.js';
 import { lens } from './camera.js';
+import { fusedSkill } from './fusionShow.js';
 import { DUO_LOOK, duoSkill } from './duoShow.js';
 import { godSkill, unfold } from './godStage.js';
 import { bossSkill } from './bossShow.js';
@@ -144,6 +145,13 @@ async function showResults(scene, views, results, gap, { perHit, perWave, me, th
 export async function playSkill(scene, views, unit, ev) {
   const me = views.get(unit.uid), hits = ev.results.filter((r) => r.kind === 'damage'), ult = ev.kind === 'ultimate';
   if (unit.champ.boss) return bossSkill(scene, { me, views, ev, show: (list) => showResults(scene, views, list, 0, { me, theme: THEMES[unit.champ.id], big: ult, id: unit.champ.id }) });
+  if (unit.champ.fused) { // người hợp thể: đòn nào cũng có cảnh riêng
+    const struck = ev.results.filter((r) => views.get(r.uid).side !== me.side), seen = [...new Set((struck.length ? struck : ev.results).map((r) => r.uid))].map((uid) => views.get(uid)), theme = DUO_LOOK[unit.champ.id];
+    await fusedSkill(scene, { me, targets: seen, unit, ev, show: (list) => showResults(scene, views, list, list.filter((r) => r.kind === 'damage').length > 1 ? 40 : 0, { me, theme, big: ult, id: unit.champ.front }) });
+    scene.events.emit('skill-end');
+    me.apply(ev.snap);
+    return wait(scene, 200);
+  }
   const theme = THEMES[unit.champ.id], perHit = ult ? PER_HIT[unit.champ.id] : ev.kind === 'active' && ACTIVE_HITS[unit.champ.id], perWave = ult && PER_WAVE[unit.champ.id];
   const { evo, champ: { id } } = unit;
   if (ev.kind === 'duo') { // hai người cùng ra chiêu: luôn có sân khấu riêng, dù đã tiến hóa hay chưa

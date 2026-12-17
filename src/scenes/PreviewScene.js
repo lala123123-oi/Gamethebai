@@ -5,19 +5,21 @@ import { COLOR, FONT, SIZE, frame, FOOT, HEAD, TOP } from '../config.js';
 import { CombatEngine } from '../combat/CombatEngine.js';
 import { CHAMPIONS, championById } from '../champions/champions.js';
 import { duoOf, mateOf } from '../champions/duos.js';
+import { FUSE, FUSIONS } from '../champions/fusions.js';
 import { sectOf } from '../champions/sects.js';
 import { ultimateOf } from '../champions/awakened.js';
 import { EVOLUTION, MAX_EVO } from '../champions/evolution.js';
-import { queueDuos, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
+import { queueDuos, queueFusions, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
 import { evoOf } from '../progress/save.js';
 import { UnitView } from '../components/UnitView.js';
 import { backdrop, button, panel } from '../components/ui.js';
 import { playSkill } from '../animations/battleAnimations.js';
+import { fuseShow } from '../animations/fusionShow.js';
 import { wait } from '../animations/fx.js';
 import { lens } from '../animations/camera.js';
 import { music } from '../audio/sound.js';
 
-const KINDS = [['basic', 'Thường'], ['active', 'Chủ Động'], ['ultimate', 'Tuyệt Kỹ'], ['duo', 'Hợp Kích']];
+const KINDS = [['basic', 'Thường'], ['active', 'Chủ Động'], ['ultimate', 'Tuyệt Kỹ'], ['duo', 'Hợp Kích'], ['fuse', 'Hợp Thể']];
 
 // Tướng tập chung sân. Đồng đội chỉ còn nửa máu để thấy chiêu hồi, địch thì máu dày để không gục
 function teams(id, evo) {
@@ -31,15 +33,17 @@ export class PreviewScene extends Phaser.Scene {
   constructor() { super(frame('Preview')); }
 
   // evo: bậc tiến hóa muốn xem, không ghi thì theo bậc đang có; back: màn quay về
-  init({ id = CHAMPIONS[0].id, kind = 'ultimate', evo = evoOf(id), back = 'Collection' } = {}) { this.show = { id, kind, evo, back }; trimSkins(this, id, mateOf(id)); }
+  init({ id = CHAMPIONS[0].id, kind = 'ultimate', evo = evoOf(id), back = 'Collection' } = {}) { this.show = { id, kind, evo: kind === 'fuse' ? MAX_EVO : evo, back }; // hợp thể chỉ có ở bậc cuối
+    trimSkins(this, id, mateOf(id)); }
   preload() {
     const { id, evo } = this.show, pair = [id, mateOf(id)];
     queueUltimate(this, ...pair); queueSkin(this, id, evo); queueSkin(this, pair[1], evo); queueGod(this, id, evo); queueDuos(this, pair);
+    if (this.show.kind === 'fuse') queueFusions(this, [FUSIONS[duoOf(id).id]]);
   }
 
   create() {
     const { id, kind, evo, back } = this.show;
-    const c = championById(id), skill = kind === 'duo' ? duoOf(id) : kind === 'ultimate' ? ultimateOf(c, evo) : c[kind], at = CHAMPIONS.indexOf(c), go = (next) => this.scene.restart({ id, kind, evo, back, ...next });
+    const c = championById(id), form = FUSIONS[duoOf(id).id], skill = kind === 'fuse' ? { name: `${form.name}: ${form.ultimate.name}`, text: `${form.ultimate.text} Cần cả hai Phong Thánh, đeo thần binh, đã hợp kích trong trận, một người đầy nộ, không ai bị khống chế. Từ hiệp ${FUSE.from}, mỗi trận một lần.` } : kind === 'duo' ? duoOf(id) : kind === 'ultimate' ? ultimateOf(c, evo) : c[kind], at = CHAMPIONS.indexOf(c), go = (next) => this.scene.restart({ id, kind, evo, back, ...next });
     music('home');
     backdrop(this, 'bg-battle');
     this.engine = new CombatEngine(...teams(id, evo), championById);
@@ -56,13 +60,13 @@ export class PreviewScene extends Phaser.Scene {
     panel(this, 12, 1022 + FOOT, 696, 154, { alpha: 0.95 }).setDepth(2400);
     const skillName = top(this.add.text(34, 1030 + FOOT, kind === 'duo' ? `${skill.name}, cùng ${championById(mateOf(id)).short ?? championById(mateOf(id)).name}` : skill.name, FONT.title(34, '#ffd27a')));
     skillName.setScale(Math.min(1, 440 / skillName.width));
-    top(this.add.text(34, 1084 + FOOT, skill.text, { ...FONT.text(22), wordWrap: { width: 652 } }));
+    top(this.add.text(34, 1084 + FOOT, skill.text, { ...FONT.text(kind === 'fuse' ? 19 : 22), wordWrap: { width: 652 } }));
     // Chạm lại vào chiêu đang chọn là diễn lại
     const tier = EVOLUTION[evo], own = evoOf(id);
-    top(button(this, 590, 1056 + FOOT, evo ? `Bậc ${evo}` : 'Chưa tiến hóa', () => go({ evo: (evo + 1) % (MAX_EVO + 1) }), { w: 206, h: 50, size: 23 })).label.setColor(tier.css);
+    top(button(this, 590, 1056 + FOOT, evo ? `Bậc ${evo}` : 'Chưa tiến hóa', () => go({ evo: (evo + 1) % (MAX_EVO + 1), ...(kind === 'fuse' && { kind: 'duo' }) }), { w: 206, h: 50, size: 23 })).label.setColor(tier.css);
     top(this.add.text(700, 112 + HEAD, evo === own ? tier.name : `Xem thử: ${tier.name}`, FONT.text(22, tier.css, true)).setOrigin(1, 0.5).setStroke('#14090c', 5));
-    KINDS.forEach(([k, label], i) => top(button(this, 78 + i * 141, 1228 + FOOT, label, () => go({ kind: k }), { w: 136, h: 72, size: 23, primary: k === kind })));
-    top(button(this, 642, 1228 + FOOT, 'Trở Lại', () => this.scene.start(back, { id }), { w: 136, h: 72, size: 23 }));
+    KINDS.forEach(([k, label], i) => top(button(this, 64 + i * 118.4, 1228 + FOOT, label, () => go({ kind: k }), { w: 114, h: 72, size: 20, primary: k === kind })));
+    top(button(this, 656, 1228 + FOOT, 'Trở Lại', () => this.scene.start(back, { id }), { w: 114, h: 72, size: 20 }));
     lens(this);
     this.cast(kind, skill);
   }
@@ -70,6 +74,14 @@ export class PreviewScene extends Phaser.Scene {
   async cast(kind, skill) {
     const u = this.engine.units[0];
     await wait(this, 350);
+    if (kind === 'fuse') { // nhập thể rồi tung luôn tuyệt kỹ
+      const mate = this.engine.units[1], ev = this.engine.merge(u, { mate, d: duoOf(u.champ.id) });
+      await fuseShow(this, { me: this.views.get(u.uid), ev, swap: () => {
+        const view = new UnitView(this, u); this.views.get(u.uid).leave(); this.views.get(mate.uid).leave(); this.views.set(u.uid, view); view.apply(ev.snap);
+        return view;
+      } });
+      kind = 'ultimate'; skill = u.champ.ultimate; await wait(this, 300);
+    }
     const pair = kind === 'duo' && this.engine.duo(u), results = pair ? this.engine.runSkill(u, this.engine.joint(u, pair), 1) : this.engine.runSkill(u, u.champ[kind]);
     await playSkill(this, this.views, u, { t: 'skill', ...(pair && { duo: skill.id, mate: pair.mate.uid }), uid: u.uid, kind, name: skill.name, results, snap: this.engine.snapshot(u) });
   }

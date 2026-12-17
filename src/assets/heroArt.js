@@ -6,12 +6,12 @@ import { MEN } from './heroMen.js';
 import { WOMEN } from './heroWomen.js';
 import { halo } from './evoArt.js';
 
-const HEROES = { ...MEN, ...WOMEN };
+export const HEROES = { ...MEN, ...WOMEN };
 
 // Hào quang sau lưng, lấy từ hình cảnh tuyệt kỹ
 const around = (key, list) => list.map(([x, y, w, a = 0, flipX = 1]) => scenic(key, x, y, w, { a, flipX })).join('');
 const disc = (color, o = 0.25, y = 190, r = 165) => c(300, y, r, color, `${flat} opacity="${o}"`);
-const AURA = {
+export const AURA = {
   thietson: () => disc('#ff7a2a') + scenic('seal-mountain', 300, 200, 470, { color: '#ff9a3a', o: 0.9 }) + glow(around('rock', [[70, 250, 84, 10], [120, 110, 58, 60], [530, 240, 78, -30], [490, 90, 54, 100], [60, 420, 52, 30], [552, 400, 60, 80]])),
   thienco: () => disc('#2affc0', 0.2) + [-108, -86, -64, -42, -21, 0, 21, 42, 64, 86, 108].map((a) => scenic('plume', 306 + 176 * Math.sin(a / 57.3), 250 - 176 * Math.cos(a / 57.3), 80, { a })).join(''),
   thanhhuyen: () => disc('#dceaf6', 0.35, 200, 190) + scenic('flow', 300, 210, 480),
@@ -49,14 +49,14 @@ export const RIM = {
 // Viền mực dày quanh dáng người, mép trái sáng trắng, mép phải hắt màu
 // k: tỉ lệ phóng của hình, để nét viền phóng theo
 // evo: tướng đã tiến hóa có thêm lớp khí rực quanh người, bậc cuối thì viền vàng
-const inkFilter = (rim, k = 1, evo = 0) => {
+export const inkFilter = (rim, k = 1, evo = 0) => {
   const edge = (dx, dy, color, o, name) => `<feOffset in="solid" dx="${dx * k}" dy="${dy * k}" result="${name}o"/><feComposite in="solid" in2="${name}o" operator="out"/><feGaussianBlur stdDeviation="0.6" result="${name}e"/><feFlood flood-color="${color}" flood-opacity="${o}"/><feComposite in2="${name}e" operator="in" result="${name}"/>`;
   return `<filter id="man" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="-60" y="-120" width="720" height="960"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="linear" slope="2.6" intercept="-1.3"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="${2.6 * k}"/><feGaussianBlur stdDeviation="0.6" result="fat"/><feFlood flood-color="#0c060a"/><feComposite in2="fat" operator="in" result="line"/>${edge(5, 4, '#fff6e8', 0.55, 'lit')}${edge(-7, 1, rim, 0.95, 'rim')}${evo ? `<feMorphology in="solid" operator="dilate" radius="${(3 + evo * 2) * k}"/><feGaussianBlur stdDeviation="${(3 + evo * 2) * k}" result="soft"/><feFlood flood-color="${evo === 3 ? '#ffd45a' : rim}"/><feComposite in2="soft" operator="in" result="ki"/>` : ''}<feMerge>${evo ? '<feMergeNode in="ki"/><feMergeNode in="ki"/>' : ''}<feMergeNode in="line"/><feMergeNode in="SourceGraphic"/><feMergeNode in="lit"/><feMergeNode in="rim"/></feMerge></filter>`;
 };
 
 /* ---------- Xuất hình ---------- */
 // Hào quang nhạt dần về mép khung, để không thấy vết cắt ngang
-const SOFT = '<filter id="softb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter><mask id="soft" maskUnits="userSpaceOnUse" x="-20" y="-20" width="640" height="860"><rect x="26" y="26" width="548" height="860" rx="60" fill="#fff" stroke="none" filter="url(#softb)"/></mask>';
+export const SOFT = '<filter id="softb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter><mask id="soft" maskUnits="userSpaceOnUse" x="-20" y="-20" width="640" height="860"><rect x="26" y="26" width="548" height="860" rx="60" fill="#fff" stroke="none" filter="url(#softb)"/></mask>';
 // cam: phép đặt máy quay (chỉ dùng cho ảnh đại diện). Bộ lọc viền nằm ngoài phép xoay để nét không bị răng cưa
 // Vòng sáng nằm giữa hào quang và người. Đôi cánh là ảnh riêng (wingsSvg trong evoArt.js), gắn ở giữa hai vai
 export const shoulder = (id) => ({ x: VIEW[id][0], y: VIEW[id][1] + 84 });
@@ -65,7 +65,7 @@ const group = (id, aura = true, cam = '', k = 1, evo = 0) => `<defs>${inkFilter(
 
 // Bản vẽ kỹ của người, không hào quang: nét mảnh, vải có hoa văn thêu. tools/ve-tuong.html tô khối và nét cọ lên bản này
 const MOTIFS = { thietson: 'fret', thienco: 'star', vanhac: 'cloud', thanhhuyen: 'cloud', langtieu: 'star', macanh: 'fret', voanh: 'scale', honglien: 'bloom', kinhngu: 'wave', dongnhan: 'fret', bachhoa: 'flame', nguyettam: 'star', tinhtam: 'bloom', thienlang: 'star', daminh: 'scale', hoalinh: 'flame', xichhuyet: 'scale', tuhu: 'cloud', diettuyet: 'bloom', phanthien: 'flame' };
-const GLOW = '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+export const GLOW = '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
 // what: 'man' | 'aura' | 'scene'; frame: [rộng, cao] của khung nhìn; cam: phép đặt máy quay; px: bề rộng ảnh xuất ra
 export function fineSvg(id, { what = 'man', awake = false, frame: [w, h] = [600, 800], cam = '', px = 1080, tint } = {}) {
   resetIds(); resetEyes(awake ? RIM[id] : null); setFine({ motif: MOTIFS[id], trim: ['vanhac', 'thanhhuyen', 'nguyettam', 'diettuyet', 'tuhu'].includes(id) ? '#a8bcd8' : '#c89a48' });

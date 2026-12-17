@@ -1,11 +1,13 @@
 // Hình của tướng theo bậc tiến hóa. Chỉ nạp bậc đang cần, vì mỗi bậc là ba ảnh lớn: người, chân dung, đôi cánh.
 import { spriteSvg, portraitSvg, shoulder } from '../assets/heroArt.js';
-import { EVO_ART, wingsSvg } from '../assets/evoArt.js';
-import { ALL_GOD, DUO_KEYS, bigSvg, godKeys } from '../assets/godArt.js';
+import { fusedPortrait, fusedSprite } from '../assets/fusionArt.js';
+import { EVO_ART, twinWingsSvg, wingsSvg } from '../assets/evoArt.js';
+import { ALL_GOD, DUO_KEYS, FUSION_KEYS, bigSvg, godKeys } from '../assets/godArt.js';
 import { artUrl } from '../assets/artFiles.js';
 import { championById, ROLES } from '../champions/champions.js';
 import { duosIn } from '../champions/duos.js';
-import { EVOLUTION } from '../champions/evolution.js';
+import { FUSIONS } from '../champions/fusions.js';
+import { EVOLUTION, MAX_EVO } from '../champions/evolution.js';
 import { THEMES } from '../animations/spectacle.js';
 import { evoOf, save } from '../progress/save.js';
 
@@ -57,14 +59,26 @@ const queueBig = (scene, keys) => { for (const key of keys) if (!scene.textures.
 export function queueGod(scene, id, evo) { if (evo) queueBig(scene, godKeys(id, evo)); }
 // Chiêu hợp kích của những cặp đủ hai người trong danh sách
 export const queueDuos = (scene, ids) => duosIn(ids).forEach((d) => queueBig(scene, DUO_KEYS[d.id] ?? []));
+// Hình và vật khổng lồ của người hợp thể. forms: lấy từ fusionsIn() hay FUSIONS
+export function queueFusions(scene, forms) {
+  for (const form of forms) {
+    for (const id of form.pair) queueSkin(scene, id, MAX_EVO);
+    queueBig(scene, FUSION_KEYS[form.id] ?? []);
+    if (scene.textures.exists(keyOf('sprite', form.id, MAX_EVO))) continue;
+    scene.load.image(keyOf('sprite', form.id, MAX_EVO), uri(fusedSprite(form)));
+    scene.load.image(keyOf('portrait', form.id, MAX_EVO), uri(fusedPortrait(form)));
+    scene.load.image(keyOf('wings', form.id, MAX_EVO), uri(twinWingsSvg(form.front, form.pair.find((id) => id !== form.front))));
+  }
+}
 // Bỏ những bậc chỉ xem thử, để đỡ tốn bộ nhớ. Gọi trong init(), lúc chưa có hình nào trên màn. keep: những tướng sắp hiện
 export function trimSkins(scene, ...keep) {
-  const need = new Set([...[...keep, ...save.team].filter(Boolean).flatMap((id) => [1, 2, 3].flatMap((evo) => godKeys(id, evo))), ...[keep, save.team].flatMap(duosIn).flatMap((d) => DUO_KEYS[d.id] ?? [])]);
+  const need = new Set([...[...keep, ...save.team].filter(Boolean).flatMap((id) => [1, 2, 3].flatMap((evo) => godKeys(id, evo))), ...[keep, save.team].flatMap(duosIn).flatMap((d) => [...(DUO_KEYS[d.id] ?? []), ...(FUSION_KEYS[d.id] ?? [])])]);
   for (const key of ALL_GOD) if (!need.has(key) && scene.textures.exists(`fx-${key}`)) scene.textures.remove(`fx-${key}`);
   for (const key of scene.textures.getTextureKeys()) {
     const [, id, evo] = key.match(/^(?:sprite|portrait|wings)-(\w+)\+(\d)$/) ?? [];
     const art = key.match(/^ult-(\w+)$/)?.[1];
     if (art && !keep.includes(art) && !save.team.includes(art)) scene.textures.remove(key);
+    if (FUSIONS[id]) { if (![keep, save.team].some((list) => FUSIONS[id].pair.every((x) => list.includes(x)))) scene.textures.remove(key); continue; }
     if (id && !keep.includes(id) && !(save.owned.includes(id) && evoOf(id) === Number(evo))) scene.textures.remove(key);
   }
 }

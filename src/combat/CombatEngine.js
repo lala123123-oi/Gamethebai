@@ -1,17 +1,21 @@
 // Luật chiến đấu. Không biết gì về Phaser: mỗi lần gọi nextTurn() trả về danh sách sự kiện
 // để BattleScene diễn lại. Nhờ vậy có thể kiểm tra luật bằng "npm test" mà không cần mở game.
 import { STATUS } from '../effects/statusEffects.js';
-import { EVOLUTION } from '../champions/evolution.js';
+import { EVOLUTION, MAX_EVO } from '../champions/evolution.js';
 import { ultimateOf } from '../champions/awakened.js';
 import { SECTS, sectOf } from '../champions/sects.js';
 import { RELICS } from '../champions/relics.js';
-import { DUO_FROM, DUO_REST, duoOf } from '../champions/duos.js';
+import { DUO_ENERGY, DUO_FROM, DUO_REST, duoOf } from '../champions/duos.js';
+import { FUSE, FUSIONS } from '../champions/fusions.js';
 
 // Chỉ số phụ do trang bị mang lại, ý nghĩa từng mục ở progress/items.js. relic: đang cầm thần binh
 const NO_GEAR = { crit: 0, critPower: 0, reflect: 0, lifesteal: 0, taken: 1, energy: 0, turnEnergy: 0, execute: null, relic: false };
 
 // Nộ: startEnergy lúc vào trận, basicEnergy / activeEnergy sau mỗi đòn, hitEnergy mỗi lần trúng đòn
 export const RULES = { maxEnergy: 100, startEnergy: 25, basicEnergy: 35, activeEnergy: 30, hitEnergy: 15, critChance: 0.1, critPower: 1.5, maxRounds: 40 };
+
+// Chiêu của người hợp thể: loại đòn theo người dẫn
+const typed = (skill, s) => ({ ...skill, effects: skill.effects.map((fx) => (fx.kind === 'damage' ? { ...fx, type: s.mag > s.atk ? 'magic' : 'phys' } : fx)) });
 
 export class CombatEngine {
   // rounds: hết bấy nhiêu hiệp mà địch còn đứng thì thua
@@ -21,12 +25,13 @@ export class CombatEngine {
     this.round = 0;
     this.queue = [];
     this.winner = null;
+    this.fused = {}; // đội nào đã hợp thể
     this.duoNext = {}; // cặp nào, hiệp mấy thì hợp kích lại được
     this.fallen = 0; // số người đã gục mà nội tại 'death' đã tính
     const build = (side) => (slot) => {
       const base = findChampion(slot.id), k = slot.scale ?? 1, s = base.stats, gear = { ...NO_GEAR, ...slot.gear }, relic = gear.relic ? RELICS[slot.id] : null;
       const champ = { ...base, passive: { ...base.passive, ...relic?.passive }, ultimate: ultimateOf(base, slot.evo), stats: slot.stats ?? { ...s, hp: Math.round(s.hp * k), atk: Math.round(s.atk * k), mag: Math.round(s.mag * k) } };
-      return { uid: `${side}-${slot.row}-${slot.lane}`, side, row: slot.row, lane: slot.lane, champ, sect: sectOf(base) ?? { trait: base.trait ?? {} }, gear, relic, evo: slot.evo ?? 0, solo: slot.solo, shield: 0,
+      return { uid: `${side}-${slot.row}-${slot.lane}`, side, origin: slot.id, row: slot.row, lane: slot.lane, champ, sect: sectOf(base) ?? { trait: base.trait ?? {} }, gear, relic, evo: slot.evo ?? 0, solo: slot.solo, shield: 0,
         hp: champ.stats.hp, energy: Math.min(RULES.maxEnergy, RULES.startEnergy + EVOLUTION[slot.evo ?? 0].energy + gear.energy), cooldown: 1, status: {}, alive: true };
     };
     this.units = [...allies.map(build('ally')), ...enemies.map(build('enemy'))];
@@ -137,7 +142,7 @@ export class CombatEngine {
 
   // quiet: cộng tầng giữa chiêu, chỉ báo lên màn hình khi vừa đầy
   addStatus(src, dst, id, turns, results, quiet = false) {
-    if (dst.champ.boss && (STATUS[id].skip || STATUS[id].basicOnly)) { results.push({ kind: 'immune', uid: dst.uid, id, snap: this.snapshot(dst) }); return; } // Boss không bị khống chế
+    if ((dst.champ.boss || dst.champ.steady) && (STATUS[id].skip || STATUS[id].basicOnly)) { results.push({ kind: 'immune', uid: dst.uid, id, snap: this.snapshot(dst) }); return; } // Boss và người hợp thể không bị khống chế
     const old = dst.status[id], { maxStacks } = STATUS[id], s = src.champ.stats;
     dst.status[id] = { turns: Math.max(turns, old?.turns ?? 0), fresh: dst === src || dst === this.acting, power: Math.max(s.atk, s.mag), by: src.uid,
       stacks: maxStacks && Math.min(maxStacks, (old?.stacks ?? 0) + 1) };
@@ -252,7 +257,7 @@ export class CombatEngine {
     }
     for (const fx of r.effects) if (fx.target) for (const t of this.targets(u, fx.target)) this.applyEffect(u, t, fx, results);
     if (results.length) u.relicRound = this.round;
-    return results.length ? [{ t: 'passive', uid: u.uid, name: r.name, relic: u.champ.id, results }] : [];
+    return results.length ? [{ t: 'passive', uid: u.uid, name: r.name, relic: u.origin, results }] : [];
   }
 
   /* ---------- Vòng lặp trận ---------- */
@@ -305,10 +310,14 @@ export class CombatEngine {
     if (u.cooldown > 0) u.cooldown--;
 
     if (this.has(u, 'skip')) events.push({ t: 'skip', uid: u.uid });
-    else events.push(...this.act(u));
+    else {
+      const pair = this.fusion(u);
+      if (pair) events.push(this.merge(u, pair)); // vừa nhập thể là tung tuyệt kỹ ngay
+      events.push(...this.act(u));
+    }
 
     // Có người gục thì nội tại 'death' của những ai còn đứng được kích hoạt, mỗi mạng một lần
-    const dead = this.units.filter((x) => !x.alive).length;
+    const dead = this.units.filter((x) => !x.alive && !x.merged).length;
     for (; this.fallen < dead; this.fallen++) for (const x of this.units) events.push(...this.passive(x, 'death'), ...this.relic(x, 'death'));
 
     // Cuối lượt: trừ thời gian trạng thái, chừa cái vừa tự nhận trong lượt này
@@ -324,12 +333,39 @@ export class CombatEngine {
   // Hợp kích: cặp có duyên cùng đứng trên sân, bạn không mất lượt, và cặp đã nghỉ đủ. Trả về người bạn và chiêu chung
   duo(u) {
     const d = !u.solo && duoOf(u.champ.id), mate = d && this.team(u.side).find((m) => m !== u && d.pair.includes(m.champ.id));
-    return mate && !this.has(mate, 'skip') && this.round >= (this.duoNext[`${u.side}.${d.id}`] ?? DUO_FROM) ? { mate, d } : null;
+    return mate && !this.has(mate, 'skip') && this.round >= (this.duoNext[`${u.side}.${d.id}`] ?? (this.fated(u, mate) ? 1 : DUO_FROM)) ? { mate, d } : null;
   }
+  // Cả hai ở bậc cuối và đeo thần binh
+  fated(...pair) { return pair.every((x) => x.evo === MAX_EVO && x.gear.relic); }
   // Công của cả hai cộng lại, mỗi người mạnh thêm theo bậc tiến hóa của mình; loại đòn theo người tung chiêu
   joint(u, { mate, d }) {
     const type = u.champ.stats.mag > u.champ.stats.atk ? 'magic' : 'phys', best = (x, heal) => (heal ? x.champ.stats.mag : Math.max(x.champ.stats.atk, x.champ.stats.mag)) * EVOLUTION[x.evo].skill;
     return { ...d, effects: d.effects.map((fx) => { if (!fx.power) return fx; const heal = fx.kind === 'heal', own = heal ? u.champ.stats.mag : Math.max(u.champ.stats.atk, u.champ.stats.mag); return { ...fx, type, power: (fx.power * (best(u, heal) + best(mate, heal))) / own }; }) };
+  }
+
+  bond(u) {
+    const d = !u.solo && !u.champ.boss && duoOf(u.champ.id);
+    return { d, mate: d && this.team(u.side).find((m) => m !== u && d.pair.includes(m.champ.id)) };
+  }
+  // Hợp thể được hay chưa: điều kiện ghi ở champions/fusions.js
+  fusion(u) {
+    const { d, mate } = this.bond(u);
+    if (!mate || this.round < FUSE.from || this.fused[u.side] || this.duoNext[`${u.side}.${d.id}`] === undefined || u.energy < RULES.maxEnergy) return null;
+    return this.fated(u, mate) && [u, mate].every((x) => !this.has(x, 'skip') && !this.has(x, 'basicOnly')) ? { mate, d } : null;
+  }
+  // u hóa thành chiến thần của cặp, bạn rời sân (không tính là gục)
+  merge(u, { mate, d }) {
+    const a = u.champ, b = mate.champ, s = a.stats, t = b.stats, sum = (k) => (u.gear[k] ?? 0) + (mate.gear[k] ?? 0), most = (k) => Math.max(s[k], t[k]), power = Math.max(s.atk, s.mag) + Math.max(t.atk, t.mag), aura = a.passive.aura ?? b.passive.aura, form = FUSIONS[d.id];
+    u.champ = { ...form, sect: a.sect, crit: Math.max(a.crit ?? RULES.critChance, b.crit ?? RULES.critChance), passive: { ...form.passive, aura },
+      basic: typed(form.basic, s), active: typed(form.active, s), ultimate: typed(form.ultimate, s),
+      stats: { hp: Math.round((s.hp + t.hp) * FUSE.hp), atk: Math.round(s.mag > s.atk ? most('atk') : power), mag: Math.round(s.mag > s.atk ? power : most('mag')), def: Math.round(most('def') * FUSE.guard), mdef: Math.round(most('mdef') * FUSE.guard), spd: most('spd') } };
+    if (form.active.target === 'allyAll') u.champ.stats.mag = Math.round(power);
+    u.gear = { ...u.gear, crit: sum('crit'), critPower: sum('critPower'), reflect: Math.max(u.gear.reflect, mate.gear.reflect), lifesteal: Math.max(u.gear.lifesteal, mate.gear.lifesteal), turnEnergy: sum('turnEnergy'), execute: u.gear.execute ?? mate.gear.execute, taken: Math.min(u.gear.taken, mate.gear.taken) * FUSE.taken };
+    Object.assign(u, { hp: u.champ.stats.hp, shield: Math.max(u.shield, mate.shield), energy: RULES.maxEnergy, cooldown: 0, died: true });
+    for (const id of Object.keys(u.status)) if (STATUS[id].bad) delete u.status[id];
+    Object.assign(mate, { alive: false, merged: true, hp: 0, energy: 0, shield: 0, status: {} });
+    this.fused[u.side] = d.id;
+    return { t: 'fuse', uid: u.uid, mate: mate.uid, duo: d.id, name: form.name, snap: this.snapshot(u) };
   }
 
   act(u) {
@@ -340,7 +376,8 @@ export class CombatEngine {
     else if ((pair = this.duo(u))) { kind = 'duo'; skill = this.joint(u, pair); this.duoNext[`${u.side}.${pair.d.id}`] = this.round + DUO_REST; }
     else if (u.cooldown === 0) { kind = 'active'; skill = active; u.cooldown = active.cooldown; }
     const results = this.runSkill(u, skill, pair ? 1 : undefined);
-    if (kind !== 'ultimate') this.gainEnergy(u, RULES[kind === 'active' ? 'activeEnergy' : 'basicEnergy']);
+    if (pair) for (const x of [u, pair.mate]) this.gainEnergy(x, this.fated(u, pair.mate) ? FUSE.energy : DUO_ENERGY);
+    else if (kind !== 'ultimate') this.gainEnergy(u, RULES[`${kind}Energy`]);
     const events = [{ t: 'skill', uid: u.uid, kind, name: skill.name, ...(pair && { duo: pair.d.id, mate: pair.mate.uid }), results, snap: this.snapshot(u) }];
     const hit = results.filter((r) => r.kind === 'damage').map((r) => this.unit(r.uid));
     if (kind === 'basic' && u.sect.trait.weaken) for (const x of hit) if (x.alive) this.addStatus(u, x, 'weaken', u.sect.trait.weaken, results);

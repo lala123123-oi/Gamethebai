@@ -8,7 +8,7 @@ import { card } from './Card.js';
 import { wingImage } from './skin.js';
 import { StatusLayer } from './statusLook.js';
 
-const W = 138, BAR = 124, ASH = 0xb0a4ac;
+const SIZE = 138, BAR = 124, ASH = 0xb0a4ac;
 
 const LANE_X = [140, 360, 580];
 // Máy dài thì các hàng giãn ra, tâm sân vẫn ở y = 558
@@ -17,21 +17,21 @@ const ROW_Y = { enemy: { back: 214 + HEAD * 0.85, front: 412 + HEAD * 0.5 }, all
 export class UnitView {
   // ash: địch là bóng tro (đi ải), hay là đội của người khác (đấu trường)
   constructor(scene, unit, ash = true) {
-    const x = LANE_X[unit.lane], y = ROW_Y[unit.side][unit.row], mine = unit.side === 'ally';
+    const { fused } = unit.champ, W = fused ? 158 : SIZE, x = LANE_X[unit.lane], y = ROW_Y[unit.side][unit.row], mine = unit.side === 'ally';
     this.scene = scene;
     this.uid = unit.uid;
     this.heroId = unit.champ.id; this.heroName = unit.champ.name;
     this.side = unit.side;
     this.home = { x, y };
     this.dir = mine ? -1 : 1; // hướng tiến: ta đánh lên, địch đánh xuống
-    this.color = THEMES[unit.champ.id].colors[0];
+    this.color = fused ? EVOLUTION[unit.evo].color : THEMES[unit.champ.id].colors[0];
     this.base = mine || !ash ? null : ASH; // bóng tro thì ngả xám
     this.root = scene.add.container(x, y).setDepth(y);
     this.aura = scene.add.image(0, 0, 'glow').setDisplaySize(330, 350).setTint(this.color).setBlendMode('ADD').setVisible(false);
     scene.tweens.add({ targets: this.aura, alpha: { from: 1, to: 0.5 }, duration: 480, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.card = card(scene, 0, 0, unit.champ, W, { tint: this.base ?? undefined, evo: unit.evo });
     this.evo = unit.evo;
-    this.wings = wingImage(scene, 0, 6, 0.235, unit.champ.id, unit.evo);
+    this.wings = wingImage(scene, 0, 6, fused ? 0.3 : 0.235, unit.champ.id, unit.evo);
     this.sprite = this.card.pic;
 
     const top = W * 0.61 + 10, back = scene.add.graphics();
@@ -50,6 +50,13 @@ export class UnitView {
       scene.tweens.add({ targets: this.wings, scaleX: k * 1.06, scaleY: k * 0.95, duration: 1100 + unit.lane * 130, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     }
     this.root.add([this.aura, this.card, this.looks.box, back, this.lag, this.hp, this.shield, this.energy, this.status]);
+  }
+
+  // Hợp thể: nhường chỗ cho thẻ mới, không diễn gục ngã
+  leave() {
+    this.dead = true;
+    this.looks.sync([]);
+    this.root.setVisible(false);
   }
 
   get center() { return { x: this.root.x, y: this.root.y - 10 }; }

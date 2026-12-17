@@ -45,4 +45,6 @@ export function halo(evo, color) {
   return spikes(24, 128, 74, 10, GOLD) + spikes(24, 128, 34, 5, '#fff8d8') + ring(126, 11, GOLD) + ring(112, 3, '#ffffff') + ring(98, 5, color, 0.9) + [0, 45, 90, 135].map((a) => `<g transform="rotate(${a + 22.5})">${l('M0 -98V98', GOLD, 2, 'opacity=".4"')}</g>`).join('');
 }
 // Đôi cánh là ảnh riêng vì rộng hơn khung hình tướng. Bề ngang 1080 tính theo đơn vị của hình tướng (rộng 600)
+// Người hợp thể: cánh trái của người này, cánh phải của người kia, dài hơn bậc cuối
+export const twinWingsSvg = (a, b) => { const side = (id, s) => `<g clip-path="url(#w${s})">${fan(EVO_ART[id].wing, 9, 14, 136, 500, 66)}${fan(EVO_ART[id].wing, 7, 26, 124, 330, 48)}</g>`; return `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="624" viewBox="-540 -520 1080 864"><defs><clipPath id="w0"><rect x="-560" y="-540" width="560" height="900"/></clipPath><clipPath id="w1"><rect x="0" y="-540" width="560" height="900"/></clipPath></defs><g stroke-linejoin="round" stroke-linecap="round">${side(a, 0)}${side(b, 1)}</g></svg>`; };
 export const wingsSvg = (id, evo) => `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="624" viewBox="-540 -520 1080 864"><g stroke-linejoin="round" stroke-linecap="round">${wings(id, evo)}</g></svg>`;

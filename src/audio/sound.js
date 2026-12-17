@@ -4,6 +4,7 @@
 //   cycleMode()      : đổi chế độ nhạc + tiếng, chỉ tiếng, tắt
 import { BOSS_LEVEL, BOSS_SOUNDS } from './bossSounds.js';
 import { DUO_LEVEL, DUO_SOUNDS } from './duoSounds.js';
+import { FUSION_LEVEL, FUSION_SOUNDS } from './fusionSounds.js';
 import { GOD_LEVEL, GOD_SOUNDS } from './godSounds.js';
 import { HERO_LEVEL, HERO_SOUNDS, near } from './heroSounds.js';
 
@@ -234,12 +235,12 @@ export const SOUNDS = {
   win: (s) => { [[294, 0], [440, 0.16], [523, 0.32], [587, 0.5]].forEach(([f, t]) => { s.pluck(f, 1.6, 0.22, t); s.pluck(f / 2, 1.4, 0.14, t); }); s.sing(587, 1.5, 0.12, 0.5); s.drum(60, 0.7, 0.5); s.drum(60, 0.5, 0.68); s.bell(147, 2.4, 0.2, 0.5); },
   lose: (s) => { [294, 262, 220, 147].forEach((f, i) => s.sing(f, i === 3 ? 1.6 : 0.34, 0.14, i * 0.32, true)); s.pluck(147, 2, 0.2, 0.96, 1.12); s.bell(98, 2.6, 0.2, 0.96); },
 };
-for (const set of [HERO_SOUNDS, GOD_SOUNDS, DUO_SOUNDS, BOSS_SOUNDS]) for (const [id, list] of Object.entries(set)) for (const [k, fn] of Object.entries(list)) SOUNDS[`${id}.${k}`] = fn;
+for (const set of [HERO_SOUNDS, GOD_SOUNDS, DUO_SOUNDS, FUSION_SOUNDS, BOSS_SOUNDS]) for (const [id, list] of Object.entries(set)) for (const [k, fn] of Object.entries(list)) SOUNDS[`${id}.${k}`] = fn;
 
 // Cân độ to: tiếng nào vốn nhỏ thì nâng lên
 const LEVEL = { tap: 2, drop: 2.3, whoosh: 1.4, hit: 2.1, crit: 1, clang: 2.5, heal: 1, buff: 1, debuff: 1.8, burn: 2.3, stun: 1.5, death: 0.5, win: 0.7, equip: 2.2, coin: 1.9, forge: 1.4, ascended: 0.8 };
 export function emit(synth, name) {
-  synth.level = LEVEL[name] ?? HERO_LEVEL[name] ?? GOD_LEVEL[name] ?? DUO_LEVEL[name] ?? BOSS_LEVEL[name] ?? 1;
+  synth.level = LEVEL[name] ?? HERO_LEVEL[name] ?? GOD_LEVEL[name] ?? DUO_LEVEL[name] ?? FUSION_LEVEL[name] ?? BOSS_LEVEL[name] ?? 1;
   SOUNDS[name](synth);
 }
 

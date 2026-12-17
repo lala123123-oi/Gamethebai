@@ -5,6 +5,7 @@ import { COLOR, FONT, SIZE, frame, FOOT, HEAD, TOP } from '../config.js';
 import { CombatEngine } from '../combat/CombatEngine.js';
 import { championById } from '../champions/champions.js';
 import { fighterById } from '../champions/boss.js';
+import { fusionsIn } from '../champions/fusions.js';
 import { STATUS } from '../effects/statusEffects.js';
 import { STAGES } from '../progress/stages.js';
 import { save, store, allySlots, enemySlots, finishStage } from '../progress/save.js';
@@ -13,11 +14,12 @@ import { itemName, ITEMS, RARITY } from '../progress/items.js';
 import { BossView, queueBoss } from '../components/BossView.js';
 import { CHAIN, shout } from '../components/banner.js';
 import { itemBox } from '../components/heroPicker.js';
-import { queueDuos, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
+import { queueDuos, queueFusions, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
 import { UnitView } from '../components/UnitView.js';
 import { card } from '../components/Card.js';
 import { backdrop, button, embers, notice, panel, portrait, soundButton } from '../components/ui.js';
 import { playDot, playPassive, playSkill, floatText } from '../animations/battleAnimations.js';
+import { fuseShow } from '../animations/fusionShow.js';
 import { wait } from '../animations/fx.js';
 import { lens } from '../animations/camera.js';
 import { music, play } from '../audio/sound.js';
@@ -39,6 +41,7 @@ export class BattleScene extends Phaser.Scene {
     queueUltimate(this, ...allySlots().map((x) => x.id), ...all.map((x) => x.id));
     for (const { id, evo } of [...allySlots(), ...foes]) queueGod(this, id, evo);
     queueDuos(this, allySlots().map((x) => x.id)); queueDuos(this, all.map((x) => x.id));
+    queueFusions(this, [...fusionsIn(allySlots()), ...fusionsIn(this.foes)]);
     if (foes.length || this.load.list.size) this.add.text(360, 640, 'Đang vào trận', FONT.title(40)).setOrigin(0.5);
     for (const { id, evo } of foes) queueSkin(this, id, evo);
   }
@@ -132,6 +135,7 @@ export class BattleScene extends Phaser.Scene {
     switch (ev.t) {
       case 'round': this.roundText.setText(`Hiệp ${ev.n}${this.mode === 'boss' ? `/${BOSS_ROUNDS}` : ''}`); break;
       case 'turn': this.drawOrder(ev.uid); break;
+      case 'fuse': this.log(`Hợp Thể! ${ev.name} giáng thế`); this.drawOrder(ev.uid); await this.fuse(ev); break;
       case 'passive': this.log(`${name} [${ev.name}]: ${this.describe(ev.results)}`); await playPassive(this, this.views, ev); break;
       case 'skill': this.log(`${name}${ev.mate ? ` và ${this.engine.unit(ev.mate).champ.name}` : ''} dùng ${ev.name}: ${this.describe(ev.results)}`); await playSkill(this, this.views, unit, ev); break;
       case 'dot': this.log(`${name} bị ${STATUS[ev.id].name}, mất ${ev.amount} máu`); await playDot(this, this.views, ev); break;
@@ -140,6 +144,14 @@ export class BattleScene extends Phaser.Scene {
       case 'end': await wait(this, this.mode === 'boss' && ev.winner === 'ally' ? 900 : 500); this.showResult(ev.winner === 'ally'); break;
     }
     if (ev.t !== 'end') await this.cheer(ev, unit);
+  }
+
+  async fuse(ev) {
+    await fuseShow(this, { me: this.views.get(ev.uid), ev, swap: () => {
+      const old = this.views.get(ev.uid), view = new UnitView(this, this.engine.unit(ev.uid), this.mode === 'stage');
+      old.leave(); this.views.get(ev.mate).leave(); this.views.set(ev.uid, view); view.apply(ev.snap);
+      return view;
+    } });
   }
 
   // Liên Sát: một bên hạ địch liên tiếp mà chưa mất ai. Trảm Thủ: Boss rụng thêm đầu
