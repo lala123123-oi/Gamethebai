@@ -11,7 +11,7 @@ Kiểm tra luật và độ khó các ải: `npm test`.
 
 Cách nhanh nhất: tải [TanLua.apk](TanLua.apk) về máy Android rồi bấm cài.
 
-App tự cập nhật: `npm run capnhat` ghi bản mới đã ký vào thư mục `capnhat`, đẩy lên GitHub là các máy tự tải khi mở game. Chỉ cần làm lại app (`npm run apk`) khi sửa phần trong `android/java`. Thử phần này: `node tools/thu-cap-nhat.mjs`.
+App tự cập nhật: `npm run capnhat` ghi bản mới đã ký vào thư mục `gamethebai-capnhat` nằm cạnh `tan-lua`. Đẩy thư mục đó lên kho công khai [gamethebai-capnhat](https://github.com/wangbao304/gamethebai-capnhat) là các máy tự tải khi mở game. Chỉ cần làm lại app (`npm run apk`) khi sửa phần trong `android/java`. Thử phần này: `node tools/thu-cap-nhat.mjs`.
 
 `npm run build` gói cả game vào một file `dist/index.html` (khoảng 2,5 MB, không cần mạng). Đăng file đó lên web, hoặc chép sang điện thoại Android rồi mở bằng Chrome. Tiến trình chơi lưu riêng trên từng máy.
 
