@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Vẽ ba bức tranh của từng tướng từ hình SVG: model sảnh chờ, ảnh thẻ, tranh tuyệt kỹ.
+     Chạy: npx vite, rồi node tools/luu-tranh.mjs, rồi mở /tools/ve-tuong.html?save=1 (thêm &ids=vanhac để vẽ một người). -->
+<meta charset="utf-8"><body style="margin:0;background:radial-gradient(#6a3a2a,#1a0c0c);display:flex;align-items:flex-start;flex-wrap:wrap"><script type="module">
+import { canvas, draw, faceMask, load, paint } from './paint.js';
+import { RIM, VIEW, fineSvg } from '/src/assets/heroArt.js';
+import { CHAMPIONS, ROLES } from '/src/champions/champions.js';
+
+const q = new URLSearchParams(location.search), ids = q.get('ids')?.split(',') ?? CHAMPIONS.map((c) => c.id), kinds = (q.get('kinds') ?? 'lobby_model,card_avatar,card_avatar_awake,ultimate_art').split(',');
+const shot = async (id, o) => { const [w, h] = o.frame ?? [600, 800]; return draw(await load(fineSvg(id, o)), o.px, Math.round((o.px * h) / w)); };
+const size = (cv, w) => { const c = canvas(w, Math.round((w * cv.height) / cv.width)), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height); return c; };
+// Người đặt lên nền: quầng sáng màu phía sau, rồi viền tối mảnh cho tách nền
+const halo = (x, man, rim, power) => { x.save(); x.shadowColor = rim; for (const [b, a] of [[70, 0.55], [26, 0.7]]) { x.shadowBlur = b * power; x.globalAlpha = a; x.drawImage(man, 0, 0); } x.restore(); };
+const stand = (x, man, rim, power) => { if (power) halo(x, man, rim, power); x.save(); x.shadowColor = '#08040a'; x.shadowBlur = 7; x.drawImage(man, 0, 0); x.drawImage(man, 0, 0); x.restore(); };
+
+async function lobby(id) {
+  const px = 1080, k = px / 600, rim = RIM[id], [vx, vy] = VIEW[id];
+  const raw = await shot(id, { px }), man = paint(raw, rim, { k, rad: 3, keep: faceMask(raw.width, raw.height, vx * k, vy * k, 74 * k).map((v) => v * 0.6) });
+  const aura = paint(await shot(id, { what: 'aura', px }), rim, { k, rad: 3, lit: 0.5, floor: false, seed: 7 }), out = canvas(px, px * 4 / 3), x = out.getContext('2d');
+  const light = x.createRadialGradient(vx * k, vy * k, 20, vx * k, vy * k, 520); light.addColorStop(0, rim + '70'); light.addColorStop(1, rim + '00'); x.fillStyle = light; x.fillRect(0, 0, px, out.height);
+  x.drawImage(aura, 0, 0); halo(x, man, rim, 0.8);
+  // Hào quang nhạt dần về mép, không để lộ vết cắt vuông
+  x.globalCompositeOperation = 'destination-in'; for (const [x1, y1] of [[px, 0], [0, out.height]]) { const m = x.createLinearGradient(0, 0, x1, y1); for (const [at, a] of [[0, 0], [0.12, 1], [0.88, 1], [1, x1 ? 0 : 0.15]]) m.addColorStop(at, `rgba(0,0,0,${a})`); x.fillStyle = m; x.fillRect(0, 0, px, out.height); }
+  x.globalCompositeOperation = 'source-over'; stand(x, man, rim, 0);
+  return size(out, 660);
+}
+async function avatar(id, awake) {
+  const [vx, vy, s, a = 0] = VIEW[id], px = 720, k = px / s, rim = RIM[id], z = 260 / s, frame = [260, 260], cam = `translate(130 134) rotate(${a}) scale(${z}) translate(${-vx} ${-vy})`, tint = '#' + ROLES[CHAMPIONS.find((c) => c.id === id).role].color.toString(16).padStart(6, '0');
+  const bg = paint(await shot(id, { what: 'scene', frame, px, tint }), rim, { k: 2, rad: 4, lit: 0.25, floor: false }), aura = paint(await shot(id, { what: 'aura', frame, cam, px }), rim, { k, rad: 4, lit: 0.5, floor: false });
+  const raw = await shot(id, { awake, frame, cam, px }), man = paint(raw, rim, { k, rad: 3, floor: false, keep: faceMask(px, px, px / 2, px * 0.52, 74 * k).map((v) => v * 0.65) });
+  const out = canvas(px, px), x = out.getContext('2d'); x.drawImage(bg, 0, 0); x.drawImage(aura, 0, 0); stand(x, man, rim, awake ? 1.6 : 0.9);
+  const v = x.createRadialGradient(px / 2, px * 0.45, px * 0.36, px / 2, px / 2, px * 0.76); v.addColorStop(0, '#0000'); v.addColorStop(1, '#0a0408cc'); x.fillStyle = v; x.fillRect(0, 0, px, px);
+  return size(out, 320);
+}
+// Tranh tuyệt kỹ: cận cảnh nghiêng máy, mắt rực lửa, nền là khí thế của chiêu. Mặt luôn ở 36% bề ngang, 44% bề cao
+async function ultimate(id) {
+  const [vx, vy, s, a = 0] = VIEW[id], px = 1200, frame = [960, 540], u = px / 960, z = 660 / s, rim = RIM[id], tilt = a * 0.4 - 9, at = [346, 238], k = z * u;
+  const cam = `translate(${at}) rotate(${tilt}) scale(${z}) translate(${-vx} ${-vy})`, wide = `translate(${at[0] + 150} ${at[1]}) rotate(${tilt - 8}) scale(${z * 0.92}) translate(${-vx} ${-vy + 14})`;
+  const H = px * 540 / 960, out = canvas(px, H), x = out.getContext('2d'), g = x.createRadialGradient(at[0] * u + 260, at[1] * u, 10, at[0] * u + 120, at[1] * u, px * 0.72); g.addColorStop(0, '#fff4dc'); g.addColorStop(0.16, rim); g.addColorStop(0.55, rim + '70'); g.addColorStop(1, '#0a0408'); x.fillStyle = '#0a0408'; x.fillRect(0, 0, px, H); x.fillStyle = g; x.fillRect(0, 0, px, H);
+  x.drawImage(paint(await shot(id, { what: 'aura', frame, cam: wide, px }), rim, { k, rad: 5, lit: 0.6, floor: false }), 0, 0);
+  // Vệt khí tỏa từ sau đầu ra mép tranh
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; x.save(); x.globalCompositeOperation = 'lighter'; x.translate((at[0] + 60) * u, at[1] * u);
+  for (let i = 0; i < 90; i++) { const t = rnd() * 6.283, r0 = 210 + rnd() * 260, r1 = r0 + 160 + rnd() * 620, w = 0.004 + rnd() * 0.012; x.fillStyle = rnd() < 0.35 ? '#ffffff' : rim; x.globalAlpha = 0.1 + rnd() * 0.28; x.beginPath(); x.moveTo(Math.cos(t) * r0, Math.sin(t) * r0); x.lineTo(Math.cos(t - w) * r1, Math.sin(t - w) * r1); x.lineTo(Math.cos(t + w) * r1, Math.sin(t + w) * r1); x.fill(); } x.restore();
+  const raw = await shot(id, { awake: true, frame, cam, px }), man = paint(raw, rim, { k: Math.min(k, 3.2), rad: 4, floor: false, lit: 1.15, keep: faceMask(raw.width, raw.height, at[0] * u, at[1] * u, 70 * k).map((v) => v * 0.6) });
+  stand(x, man, rim, 1.8);
+  const v = x.createLinearGradient(0, 0, 0, H); v.addColorStop(0, '#0a0408b0'); v.addColorStop(0.3, '#0a040800'); v.addColorStop(0.72, '#0a040800'); v.addColorStop(1, '#0a0408c8'); x.fillStyle = v; x.fillRect(0, 0, px, H);
+  return size(out, 960);
+}
+const make = { lobby_model: lobby, card_avatar: (id) => avatar(id, false), card_avatar_awake: (id) => avatar(id, true), ultimate_art: ultimate };
+let total = 0; window.DONE = 0; window.ERR = null;
+try {
+  for (const id of ids) for (const kind of kinds) {
+    const c = await make[kind](id), blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.8)); total += blob.size;
+    if (q.get('save')) { const r = await fetch(`http://localhost:5183/${id}/${kind}.webp`, { method: 'POST', body: blob }); if (!r.ok) throw new Error('không lưu được'); }
+    c.style.cssText = `width:${q.get('w') ?? 20}vw`; document.body.append(c); document.title = `${++window.DONE} tranh, ${Math.round(total / 1024)} KB`;
+    await new Promise((r) => setTimeout(r));
+  }
+  document.title = 'xong ' + document.title;
+} catch (e) { window.ERR = String(e.stack); document.title = 'lỗi'; }
+</script>

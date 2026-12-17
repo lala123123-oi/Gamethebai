@@ -1,0 +1,240 @@
+// Trận đấu: hỏi Combat Engine lượt kế tiếp, rồi nhờ battleAnimations diễn lại.
+// Mở bằng scene.start('Battle', {}) để đi ải, { mode: 'boss' } để săn Boss, { mode: 'arena', rival } để đấu trường.
+import Phaser from 'phaser';
+import { COLOR, FONT, SIZE, frame, FOOT, HEAD, TOP } from '../config.js';
+import { CombatEngine } from '../combat/CombatEngine.js';
+import { championById } from '../champions/champions.js';
+import { fighterById } from '../champions/boss.js';
+import { STATUS } from '../effects/statusEffects.js';
+import { STAGES } from '../progress/stages.js';
+import { save, store, allySlots, enemySlots, finishStage } from '../progress/save.js';
+import { BOSS_ROUNDS, RANKS, bossHp, bossSlots, enterBoss, finishArena, finishBoss, rankAt, rivals } from '../progress/modes.js';
+import { itemName, ITEMS, RARITY } from '../progress/items.js';
+import { BossView, queueBoss } from '../components/BossView.js';
+import { CHAIN, shout } from '../components/banner.js';
+import { itemBox } from '../components/heroPicker.js';
+import { queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
+import { UnitView } from '../components/UnitView.js';
+import { card } from '../components/Card.js';
+import { backdrop, button, embers, notice, panel, portrait, soundButton } from '../components/ui.js';
+import { playDot, playPassive, playSkill, floatText } from '../animations/battleAnimations.js';
+import { wait } from '../animations/fx.js';
+import { lens } from '../animations/camera.js';
+import { music, play } from '../audio/sound.js';
+
+export class BattleScene extends Phaser.Scene {
+  constructor() { super(frame('Battle')); }
+
+  // Địch đã tiến hóa thì nạp hình bậc của chúng trước khi vào trận
+  init({ mode = 'stage', rival = 0 } = {}) {
+    this.sys.settings.data = {}; // lần sau vào trận mà không nói gì thì là đi ải
+    this.stage = save.stage; this.mode = mode; this.over = this.sure = false; this.chain = { side: null, n: 0 }; this.counted = new Set();
+    this.rival = mode === 'arena' ? rivals()[rival] : null;
+    this.foes = mode === 'boss' ? bossSlots(save.boss.level) : this.rival?.slots ?? enemySlots(this.stage);
+    trimSkins(this, ...this.foes.map((x) => x.id).filter(championById));
+  }
+  preload() {
+    const all = this.foes.filter((x) => championById(x.id)), foes = all.filter((x) => x.evo);
+    if (this.mode === 'boss') queueBoss(this);
+    queueUltimate(this, ...allySlots().map((x) => x.id), ...all.map((x) => x.id));
+    for (const { id, evo } of [...allySlots(), ...foes]) queueGod(this, id, evo);
+    if (foes.length || this.load.list.size) this.add.text(360, 640, 'Đang vào trận', FONT.title(40)).setOrigin(0.5);
+    for (const { id, evo } of foes) queueSkin(this, id, evo);
+  }
+
+  create() {
+    music('battle');
+    const boss = this.mode === 'boss', title = boss ? 'Săn Boss' : this.rival ? `Đấu với ${this.rival.name}` : STAGES[this.stage].name;
+    if (boss) { this.level = save.boss.level; this.paid = enterBoss(); }
+    backdrop(this, boss ? 'bg-boss' : 'bg-battle').setTint(boss ? 0xffffff : this.rival ? 0xc8d4ff : STAGES[this.stage].tint ?? 0xffffff);
+    embers(this, { x: 0, y: 1020 + FOOT, w: 720 }, 200);
+    this.engine = new CombatEngine(allySlots(), this.foes, fighterById, Math.random, boss ? { rounds: BOSS_ROUNDS } : {});
+    this.views = new Map(this.engine.units.map((u) => [u.uid, u.champ.boss ? new BossView(this, u, this.level) : new UnitView(this, u, this.mode === 'stage')]));
+    this.heads = boss ? 9 : 0;
+
+    this.add.rectangle(0, TOP, SIZE.w, 92 + HEAD - TOP, COLOR.ink, 0.88).setOrigin(0).setDepth(2400);
+    if (FOOT) this.add.rectangle(0, 1176 + FOOT, SIZE.w, 104, COLOR.ink, 0.94).setOrigin(0).setDepth(2400); // máy dài: nền tối cho hàng nút
+    this.add.text(20, 2 + HEAD, title, FONT.title(28)).setDepth(2500);
+    this.roundText = this.add.text(22, 50 + HEAD, boss ? `Hiệp 1/${BOSS_ROUNDS}` : 'Hiệp 1', FONT.text(22, '#d8b478', true)).setDepth(2500);
+    this.order = this.add.container(0, 46 + HEAD).setDepth(2500);
+    panel(this, 12, 1022 + FOOT, 696, 154, { alpha: 0.92 }).setDepth(2400);
+    this.lines = [];
+    this.logText = this.add.text(34, 1032 + FOOT, '', { ...FONT.text(19), wordWrap: { width: 652 } }).setDepth(2500);
+
+    this.speedButton = button(this, 130, 1228 + FOOT, '', () => { save.speed = (save.speed % 3) + 1; store(); this.applySpeed(); }, { w: 222, h: 72, size: 28 }).setDepth(2500);
+    soundButton(this, 360, 1228 + FOOT, { w: 222, h: 72, size: 28 }).setDepth(2500);
+    this.leaveButton = button(this, 590, 1228 + FOOT, { stage: 'Rời Trận', boss: 'Thu Quân', arena: 'Nhận Thua' }[this.mode], () => this.leave(), { w: 222, h: 72, size: 28 }).setDepth(2500);
+    this.applySpeed(); lens(this);
+    this.cameras.main.fadeIn(350, 13, 7, 8);
+    this.run();
+  }
+
+  // Boss và đấu trường: rời giữa chừng là kết thúc trận, nên phải bấm hai lần
+  leave() {
+    if (this.mode === 'stage') return this.scene.start('Home');
+    if (this.over) return;
+    if (this.sure) { this.engine.winner ??= 'enemy'; return this.showResult(this.engine.winner === 'ally'); }
+    const { label } = this.leaveButton, old = label.text;
+    this.sure = true; label.setText('Chắc Chưa?');
+    notice(this, this.mode === 'boss' ? 'Bấm lần nữa để thu quân, nhận quà theo sát thương.' : 'Bấm lần nữa để nhận thua.');
+    this.time.delayedCall(2600 * this.speed, () => { this.sure = false; label.setText(old); });
+  }
+
+  applySpeed() {
+    this.speed = save.speed; // máy quay cần biết để trả lại đúng tốc độ sau khi khựng hình
+    this.tweens.timeScale = save.speed;
+    this.time.timeScale = save.speed;
+    this.speedButton.label.setText(`Tốc độ x${save.speed}`);
+  }
+
+  // Nhật ký: bỏ dòng cũ khi đầy khung
+  log(line) {
+    this.lines.push(line);
+    this.logText.setText(this.lines);
+    while (this.logText.height > 136 && this.lines.length > 1) { this.lines.shift(); this.logText.setText(this.lines); }
+  }
+
+  drawOrder(currentUid) {
+    this.order.removeAll(true);
+    [currentUid, ...this.engine.upcoming(6)].forEach((uid, i) => {
+      const u = this.engine.unit(uid);
+      this.order.add(portrait(this, i ? 302 + i * 56 : 290, 0, u.champ.id, i ? 46 : 66, u.side === 'ally' ? COLOR.hpAlly : COLOR.redLight, u.evo));
+    });
+  }
+
+  describe(results) {
+    const parts = results.map((r) => {
+      const who = this.engine.unit(r.uid).champ.name;
+      if (r.kind === 'immune') return `${who} miễn nhiễm ${STATUS[r.id].name}`;
+      if (r.kind === 'damage') return `${who} -${r.amount}${r.blocked ? ` (khiên đỡ ${r.blocked})` : ''}${r.crit ? ' chí mạng' : ''}${r.dead ? ', gục ngã' : ''}`;
+      switch (r.kind) {
+        case 'heal': return `${who} +${r.amount}`;
+        case 'reflect': return `${who} bị ${r.counter ? r.counter.toLowerCase() : 'phản'} -${r.amount}${r.dead ? ', gục ngã' : ''}`;
+        case 'shield': return `${who} có khiên ${r.amount}`;
+        case 'cleanse': return `${who} được giải ${STATUS[r.id].name}`;
+        case 'energy': return `${who} ${r.amount > 0 ? '+' : ''}${r.amount} năng lượng`;
+        case 'revive': return `${who} sống lại từ tro`;
+        case 'dodge': return `${who} né được`;
+        case 'ready': return `${who} hồi chiêu`;
+        case 'extraTurn': return `${who} đi ngay`;
+        case 'move': return `${who} ra hàng ${r.row === 'front' ? 'trước' : 'sau'}`;
+        default: return `${who} ${STATUS[r.id].name}`;
+      }
+    });
+    const shown = parts.slice(0, 4).join('; ');
+    return parts.length > 4 ? `${shown}; ...` : shown || 'không trúng ai';
+  }
+
+  async play(ev) {
+    const unit = ev.uid && this.engine.unit(ev.uid);
+    const name = unit && (unit.side === 'ally' || this.mode !== 'stage' ? unit.champ.name : `Bóng ${unit.champ.name}`);
+    switch (ev.t) {
+      case 'round': this.roundText.setText(`Hiệp ${ev.n}${this.mode === 'boss' ? `/${BOSS_ROUNDS}` : ''}`); break;
+      case 'turn': this.drawOrder(ev.uid); break;
+      case 'passive': this.log(`${name} [${ev.name}]: ${this.describe(ev.results)}`); await playPassive(this, this.views, ev); break;
+      case 'skill': this.log(`${name} dùng ${ev.name}: ${this.describe(ev.results)}`); await playSkill(this, this.views, unit, ev); break;
+      case 'dot': this.log(`${name} bị ${STATUS[ev.id].name}, mất ${ev.amount} máu`); await playDot(this, this.views, ev); break;
+      case 'skip': this.log(`${name} mất lượt`); play('stun'); floatText(this, this.views.get(ev.uid), 'Mất lượt', STATUS.stun.color, 26); await wait(this, 450); break;
+      case 'state': this.views.get(ev.snap.uid).apply(ev.snap); break;
+      case 'end': await wait(this, this.mode === 'boss' && ev.winner === 'ally' ? 900 : 500); this.showResult(ev.winner === 'ally'); break;
+    }
+    if (ev.t !== 'end') await this.cheer(ev, unit);
+  }
+
+  // Liên Sát: một bên hạ địch liên tiếp mà chưa mất ai. Trảm Thủ: Boss rụng thêm đầu
+  async cheer(ev, unit) {
+    if (this.over) return;
+    if (this.mode === 'boss') {
+      const left = this.engine.heads(this.engine.units.find((u) => u.champ.boss)), cut = 9 - left;
+      if (left >= this.heads) return;
+      this.heads = left;
+      await wait(this, left ? 350 : 1500);
+      return shout(this, left ? 'Trảm Thủ' : 'Đồ Long', left ? `Chém được ${cut} trên 9 đầu` : 'Chín đầu đều rụng', { power: left ? Math.min(5, 1 + Math.ceil(cut / 2)) : 6, y: left ? 620 : 500, tint: left ? undefined : [0xff6a1a, 0xfff0b0] });
+    }
+    const fell = ev.t === 'dot' ? [ev.uid] : [...new Set((ev.results ?? []).map((r) => r.uid))];
+    for (const uid of fell) {
+      const { side, alive } = this.engine.unit(uid);
+      if (alive || this.counted.has(uid)) continue;
+      this.counted.add(uid);
+      const by = side === 'ally' ? 'enemy' : 'ally';
+      this.chain = { side: by, n: this.chain.side === by ? this.chain.n + 1 : 1, shown: false };
+    }
+    const { side, n, shown } = this.chain;
+    if (n < 2 || shown) return;
+    this.chain.shown = true;
+    const who = unit?.side === side ? unit.champ.name : side === 'ally' ? 'Đội ta' : 'Đội địch', wiped = n >= 6;
+    await shout(this, CHAIN[Math.min(6, n)], wiped ? `${who} quét sạch sân đấu` : `${who} hạ kẻ địch thứ ${n}`, { power: Math.min(6, n), tint: side === 'enemy' ? [0x7a1a2a, 0xd88a90] : undefined });
+  }
+
+  // Khi rời màn, Phaser hủy mọi tween và đồng hồ nên vòng lặp này tự dừng
+  async run() {
+    this.drawOrder(this.engine.upcoming(1)[0]);
+    await wait(this, 600);
+    for (const ev of this.engine.start()) await this.play(ev);
+    while (!this.engine.winner) for (const ev of this.engine.nextTurn()) { if (this.over) return; await this.play(ev); }
+  }
+
+  showResult(win) {
+    if (this.over) return;
+    this.over = true;
+    music(null);
+    play(win ? 'win' : 'lose');
+    if (this.mode === 'boss') return this.bossResult(win);
+    if (this.mode === 'arena') return this.arenaResult(win);
+    const got = finishStage(this.stage, win);
+    this.board({
+      title: win ? 'Chiến Thắng' : 'Thất Bại', win, got, line: got.end ?? (win ? 'Bóng tro đã tan.' : 'Lửa lụi dần. Đổi đội hình rồi thử lại nhé.'), loot: got.item ? [got] : [], recruits: got.recruits,
+      main: [save.stage !== this.stage ? 'Ải Tiếp Theo' : 'Đấu Lại', () => this.scene.restart({})], left: ['Xếp Đội', () => this.scene.start('Formation', {})],
+    });
+  }
+
+  bossResult(win) {
+    const b = this.engine.units.find((u) => u.champ.boss), damage = b.champ.stats.hp - b.hp, got = finishBoss(this.level, damage, win, this.paid);
+    this.board({
+      title: win ? 'Đồ Long' : 'Thu Quân', win: win || got.heads > 0, got, loot: got.loot,
+      line: `${damage.toLocaleString('vi-VN')} sát thương, chém ${9 - this.engine.heads(b)} trên 9 đầu`,
+      notes: [got.record && ['Kỷ lục mới!', '#ffd27a'], got.unlocked && [`Mở Boss cấp ${save.boss.best}`, '#ff9a6a'], !got.paid && ['Trận đánh thử, không có quà', '#b89c78']].filter(Boolean),
+      main: ['Về Hang Rồng', () => this.scene.start('Boss')], left: ['Xếp Đội', () => this.scene.start('Formation', { back: 'Boss' })],
+    });
+  }
+
+  arenaResult(win) {
+    const got = finishArena(this.rival, win), rank = RANKS[rankAt(save.arena.cups)];
+    this.board({
+      title: win ? 'Chiến Thắng' : 'Bại Trận', win, got, loot: got.loot, line: `${got.cups > 0 ? '+' : ''}${got.cups} cúp, hiện có ${save.arena.cups}`,
+      notes: [got.promoted ? [`Thăng hạng ${rank.name}, rương ${got.chest.toLocaleString('vi-VN')} vàng`, rank.css] : [`Hạng ${rank.name}`, rank.css], win && got.streak > 1 && [`Thắng liền ${got.streak} trận`, '#ffd27a']].filter(Boolean),
+      main: ['Đối Thủ Khác', () => this.scene.start('Arena')], left: ['Xếp Đội', () => this.scene.start('Formation', { back: 'Arena' })],
+    });
+  }
+
+  // Bảng kết quả. notes: [chữ, màu]; loot: [{ item, sold }]; main, left: [nhãn, việc làm]
+  board({ title, line, win, got, notes = [], loot = [], recruits = [], main, left }) {
+    const step = loot.length > 1 ? 76 : 92, h = 440 + notes.length * 34 + loot.length * step + (recruits.length ? 220 : 0), top = -h / 2, box = this.add.container(360, 600).setDepth(4100).setScale(0.7).setAlpha(0);
+    const text = (y, value, style) => { const t = this.add.text(0, y, value, style).setOrigin(0.5); t.setScale(Math.min(1, 570 / t.width)); box.add(t); return t; };
+    this.add.rectangle(0, TOP, SIZE.w, SIZE.h, 0x0d0708, 0.78).setOrigin(0).setDepth(4000).setInteractive();
+    box.add(panel(this, -310, top, 620, h, { alpha: 1 }));
+    text(top + 70, title, FONT.title(80, win ? '#ffd27a' : '#c4705c'));
+    text(top + 138, line, FONT.text(24));
+    text(top + 178, `Vàng +${got.gold.toLocaleString('vi-VN')}    Kinh nghiệm +${got.xp.toLocaleString('vi-VN')}${got.levels ? `    Lên cấp ${save.level}!` : ''}`, FONT.text(24, '#ffd98a', true));
+    let y = top + 200;
+    for (const [value, color] of notes) { text(y + 18, value, FONT.text(24, color, true)); y += 34; }
+    for (const { item, sold } of loot) {
+      const { hero } = ITEMS[item.base], label = sold ? `Túi đầy, đổi ${itemName(item)} lấy ${sold} vàng` : `Nhặt được ${itemName(item)} (${hero ? `thần binh của ${championById(hero).name}` : RARITY[item.rarity].name})`;
+      const t = this.add.text(38, y + step / 2, label, FONT.text(23, RARITY[item.rarity].css, true)).setOrigin(0.5);
+      t.setScale(Math.min(1, 490 / t.width));
+      box.add([t, itemBox(this, 38 - t.displayWidth / 2 - 46, y + step / 2, step - 22, item)]);
+      y += step;
+    }
+    if (recruits.length) {
+      const list = recruits.map(championById);
+      text(y + 28, `${new Intl.ListFormat('vi').format(list.map((c) => c.short ?? c.name))} gia nhập đội`, FONT.title(34));
+      box.add(list.map((c, i) => card(this, (i - (list.length - 1) / 2) * 164, y + 138, c, 130)));
+    }
+    box.add([
+      button(this, 0, -top - 148, main[0], main[1], { w: 420, h: 78, size: 36, primary: true }),
+      button(this, -108, -top - 58, left[0], left[1], { w: 204, h: 68, size: 28 }),
+      button(this, 108, -top - 58, 'Về Thành', () => this.scene.start('Home'), { w: 204, h: 68, size: 28 }),
+    ]);
+    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
+  }
+}

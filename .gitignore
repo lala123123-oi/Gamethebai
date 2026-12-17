@@ -1,0 +1,9 @@
+node_modules
+dist
+.claude
+# Khóa ký app: mất hoặc lộ là không cập nhật được app an toàn, giữ riêng ở máy
+android/khoa.txt
+*.keystore
+# File dựng ra được từ mã nguồn
+TanLua.apk
+TanLua-mobile.html

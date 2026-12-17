@@ -1,0 +1,20 @@
+{
+  "name": "tan-lua",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "vite build",
+    "apk": "vite build && node android/build.mjs",
+    "test": "node tools/test-combat.js"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/charm": "^5.3.1",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
