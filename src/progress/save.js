@@ -3,7 +3,7 @@ import { championById } from '../champions/champions.js';
 import { EVOLUTION, MAX_EVO } from '../champions/evolution.js';
 import { RELICS } from '../champions/relics.js';
 import { STAGES, rewardOf, xpNeeded, levelScale, CAPTAIN_BONUS } from './stages.js';
-import { ITEMS, SLOTS, MAX_PLUS, MAX_HERO_LEVEL, BAG_SIZE, RELIC_COST, RELIC_LEVEL, bonusOf, heroCost, itemCost, itemPrice, itemStats, makeRelic, relicKey, rollItem } from './items.js';
+import { DIVINE, ITEMS, SLOTS, MAX_PLUS, MAX_HERO_LEVEL, BAG_SIZE, RELIC_COST, RELIC_LEVEL, bestKit, bonusOf, heroCost, itemCost, itemPrice, itemStats, makeRelic, relicKey, rollItem } from './items.js';
 
 const KEY = 'tanlua.v1';
 // rich: đang bật vàng vô hạn, tiêu không trừ vàng thật.
@@ -153,6 +153,27 @@ export function craft(id) {
   equip(item, id);
   return item;
 }
+// Phát Trọn Bộ: mỗi tướng đang có nhận ba món Thần của bộ hợp nhất và thần binh, tất cả rèn tối đa, mặc luôn. Đồ cũ tháo ra để trong túi.
+// Món nào đã có (đang mặc, hay đồ Thần đang rảnh) thì dùng lại, nên bấm nhiều lần không sinh đồ thừa. Trả về số tướng vừa được đổi đồ
+export function giveBest() {
+  let heroes = 0;
+  for (const id of save.owned) {
+    let changed = false;
+    for (const base of bestKit(id)) {
+      let it = save.bag.find((x) => x.base === base && x.by === id) ?? save.bag.find((x) => x.base === base && !x.by && x.rarity === DIVINE);
+      if (!it) save.bag.push(it = { base, rarity: DIVINE, plus: 0, by: null, uid: save.nextUid++ });
+      if (it.by === id && it.rarity === DIVINE && it.plus === MAX_PLUS) continue;
+      const old = worn(id, ITEMS[base].slot);
+      if (old) old.by = null;
+      Object.assign(it, { rarity: DIVINE, plus: MAX_PLUS, by: id });
+      changed = true;
+    }
+    if (changed) heroes++;
+  }
+  store();
+  return heroes;
+}
+export const spare = () => save.bag.filter((it) => !it.by).length; // đồ đang mặc không chiếm chỗ trong túi
 export function unequip(item) { item.by = null; store(); }
 export function forge(item) {
   const cost = itemCost(item);
@@ -208,7 +229,7 @@ export function earn({ gold = 0, xp = 0 }) {
 // Nhặt một món như rơi ở ải index. Túi đầy thì đổi ra vàng: { item, sold }
 export function loot(index, rng = Math.random) {
   const none = (id) => !relicOf(id), mates = save.team.filter((id) => id && none(id)); // thần binh ưu tiên người đang ra trận
-  const item = rollItem(index, rng, mates.length ? mates : save.owned.filter(none)), full = save.bag.length >= BAG_SIZE && !ITEMS[item.base].hero, sold = full ? itemPrice(item) : 0;
+  const item = rollItem(index, rng, mates.length ? mates : save.owned.filter(none)), full = spare() >= BAG_SIZE && !ITEMS[item.base].hero, sold = full ? itemPrice(item) : 0;
   if (full) save.gold += sold; else save.bag.push(Object.assign(item, { uid: save.nextUid++ }));
   return { item, sold };
 }

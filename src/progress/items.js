@@ -37,7 +37,14 @@ export const ITEMS = {
   giapma: { name: 'Giáp Huyết Ma', slot: 'armor', set: 'huyetma', stats: { hp: 11, def: 6 } },
   timma: { name: 'Huyết Ma Thạch', slot: 'charm', set: 'huyetma', stats: { power: 4, hp: 8 } },
 };
+// Bộ hợp nhất cho từng tướng: đo bằng trận tự động, cả hai bên mặc đồ Thần +10, mỗi bộ 1500 trận
+export const BEST_SET = {
+  thietson: 'thanhong', langtieu: 'thanhong', thienco: 'hantinh', vanhac: 'hantinh', macanh: 'hantinh', hoalinh: 'hantinh', dongnhan: 'danha', bachhoa: 'danha',
+  thanhhuyen: 'dongco', honglien: 'dongco', nguyettam: 'dongco', tinhtam: 'dongco', thienlang: 'dongco',
+  tuhu: 'huyetma', kinhngu: 'huyetma', daminh: 'huyetma', xichhuyet: 'huyetma', voanh: 'huyetma', diettuyet: 'huyetma', phanthien: 'huyetma',
+};
 const COMMON = Object.keys(ITEMS);
+export const bestKit = (id) => [...COMMON.filter((k) => ITEMS[k].set === BEST_SET[id]), relicKey(id)]; // ba món của bộ và thần binh
 export const relicKey = (id) => `tb-${id}`;
 for (const [id, r] of Object.entries(RELICS)) ITEMS[relicKey(id)] = { name: r.name, slot: 'relic', hero: id, stats: r.stats };
 

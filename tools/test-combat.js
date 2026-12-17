@@ -336,6 +336,13 @@ save.rich = false; assert.ok(!levelUp('thienco'));
   { const { e, u, foes } = arm('langtieu', undefined, 0.5, { lifesteal: 0.15, turnEnergy: 10, energy: 25 }); assert.equal(u.energy, 50); u.cooldown = 9; u.energy = 0; e.queue = [u]; const ev = e.nextTurn(), dealt = ev.find((x) => x.t === 'skill').results[0].amount; assert.equal(ev.find((x) => x.name === 'Hút Máu').results[0].amount, Math.round(dealt * 0.15)); assert.equal(u.energy, RULES.basicEnergy + 10); }
   { const { e, u, foes } = arm('langtieu', undefined, 0.5, { taken: 0.9, reflect: 0.18 }), r = e.runSkill(foes[0], foes[0].champ.ultimate), back = r.find((x) => x.kind === 'reflect'); assert.equal(back.uid, foes[0].uid); assert.equal(back.amount, Math.round(r.find((x) => x.uid === u.uid).amount * 0.18)); }
 }
+{ // Phát Trọn Bộ: ai cũng đủ bộ Thần +10 và thần binh; đồ cũ còn trong túi; bấm lại không sinh thêm; đồ đang mặc không chiếm chỗ
+  const { giveBest, spare, wornBy } = await import('../src/progress/save.js'), { BEST_SET } = await import('../src/progress/items.js');
+  begin('thietson'); save.owned = CHAMPIONS.map((c) => c.id); save.bag = [{ uid: 1, base: 'thankiem', rarity: 1, plus: 4, by: 'tuhu' }, { uid: 2, base: 'timma', rarity: 3, plus: 2, by: null }]; save.nextUid = 3;
+  assert.deepEqual(Object.keys(BEST_SET).sort(), [...save.owned].sort()); assert.equal(giveBest(), 20); assert.equal(save.bag.length, 81); assert.equal(spare(), 1); assert.equal(new Set(save.bag.map((x) => x.uid)).size, 81);
+  for (const id of save.owned) { const w = wornBy(id); assert.equal(w.length, 4); assert.ok(w.every((x) => x.rarity === 3 && x.plus === 10)); assert.deepEqual(setsOf(w), [{ key: BEST_SET[id], n: 3 }]); assert.ok(gearOf(id).relic); }
+  assert.equal(giveBest(), 0); assert.equal(save.bag.length, 81); begin('thietson');
+}
 { // Trận ngẫu nhiên đầy đủ bộ và thần binh: không lỗi, không kẹt. In mức mạnh thêm của từng thần binh
   const kinds = Object.keys(SETS), gain = {};
   for (const c of CHAMPIONS) for (const on of [false, true]) { let w = 0; const n = 250; for (let i = 0; i < n; i++) {

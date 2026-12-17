@@ -8,7 +8,7 @@ import { chosenHero, heroRow, itemBox } from '../components/heroPicker.js';
 import { play } from '../audio/sound.js';
 import { BAG_SIZE, DIVINE, ITEMS, MAX_PLUS, RARITY, RELIC_COST, RELIC_LEVEL, SETS, SLOTS, itemCost, itemName, itemPrice, itemText, makeRelic, setsOf } from '../progress/items.js';
 import { RELICS } from '../champions/relics.js';
-import { save, canCraft, canPay, canWear, craft, equip, forge, forgePlan, quickForge, heroLevel, heroPower, junk, quickEquip, relicOf, sell, sellJunk, unequip, worn, wornBy } from '../progress/save.js';
+import { save, canCraft, canPay, canWear, craft, equip, forge, forgePlan, giveBest, quickForge, heroLevel, heroPower, junk, quickEquip, relicOf, sell, sellJunk, spare, unequip, worn, wornBy } from '../progress/save.js';
 
 const ROWS = Math.min(2, Math.floor(SLACK / 112)), MORE = ROWS * 112, PER_PAGE = 12 + ROWS * 6, GAP = (SLACK - MORE) / 3;
 const A = HEAD + GAP, B = A + GAP; // dời khung đồ đang mặc và túi đồ
@@ -42,6 +42,7 @@ export class GearScene extends Phaser.Scene {
     const text = (x, y, value, style, ox = 0) => { const t = this.add.text(x, y, value, style).setOrigin(ox, 0); b.add(t); return t; };
     b.add(playerBar(this));
     text(360, 104 + HEAD, 'Trang Bị', FONT.title(54), 0.5);
+    b.add(button(this, 602, 138 + HEAD, 'Phát Trọn Bộ', () => this.giveAll(), { w: 196, h: 54, size: 24, primary: true }));
     heroRow(this, b, 270 + HEAD + GAP / 2, () => this.turn());
 
     // Đồ đang mặc
@@ -64,7 +65,7 @@ export class GearScene extends Phaser.Scene {
     const bag = [...save.bag].sort((m, n) => n.rarity - m.rarity || n.plus - m.plus || m.uid - n.uid);
     const pages = Math.max(1, Math.ceil(bag.length / PER_PAGE));
     this.page = Math.min(this.page, pages - 1);
-    text(40, 546 + B, `Túi đồ ${bag.length}/${BAG_SIZE}`, FONT.text(23, '#d8b478', true));
+    text(40, 546 + B, `Túi đồ ${spare()}/${BAG_SIZE}`, FONT.text(23, '#d8b478', true));
     const trash = junk().length;
     if (trash) b.add(button(this, 336, 566 + B, this.sure ? `Bán ${trash} Món?` : 'Bán Đồ Thô', () => this.clear(), { w: 176, h: 50, size: 22, primary: this.sure }));
     if (pages > 1) {
@@ -109,6 +110,16 @@ export class GearScene extends Phaser.Scene {
     b.add(button(this, hero ? 200 : 134, at, mine ? 'Tháo' : can ? 'Mặc' : 'Của Người Khác', () => { if (!can) return notice(this, `Chỉ ${championById(hero).name} cầm được món này.`); if (mine) unequip(item); else equip(item, id); play('equip'); this.draw(); }, { ...size, w: hero ? 310 : 200, primary: can && !mine, enabled: can }));
     b.add(button(this, hero ? 520 : 358, at, full ? 'Rèn Tối Đa' : `Rèn: ${cost} vàng`, () => this.forge(item), { ...size, w: hero ? 310 : 236, size: 25, enabled: !full && canPay(cost) }));
     if (!hero) b.add(button(this, 586, at, item.by ? 'Đang mặc' : `Bán: ${itemPrice(item)} vàng`, () => this.sell(item), { ...size, w: 204, size: 23, enabled: !item.by }));
+  }
+
+  giveAll() {
+    const n = giveBest(), own = save.owned.length;
+    if (!n) return notice(this, 'Cả đội đã mặc trọn bộ mạnh nhất rồi.');
+    this.picked = null; this.page = 0;
+    play('forge'); play('ascended');
+    this.draw();
+    Object.keys(SLOTS).forEach((_, i) => { const p = this.add.particles(SLOT_X + i * 98, 420 + A, 'spark', { speed: { min: 80, max: 360 }, lifespan: 750, scale: { start: 1.1, end: 0 }, tint: [RARITY[DIVINE].color, 0xffc83a], blendMode: 'ADD', emitting: false }); this.time.delayedCall(i * 90, () => p.explode(30)); this.time.delayedCall(1300, () => p.destroy()); });
+    notice(this, n === own ? `Cả ${own} tướng đã mặc trọn bộ Thần +${MAX_PLUS}.` : `${n} tướng vừa nhận trọn bộ Thần +${MAX_PLUS}.`);
   }
 
   quick(id) {
