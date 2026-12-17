@@ -82,7 +82,8 @@ export class PreviewScene extends Phaser.Scene {
       } });
       kind = 'ultimate'; skill = u.champ.ultimate; await wait(this, 300);
     }
-    const pair = kind === 'duo' && this.engine.duo(u), results = pair ? this.engine.runSkill(u, this.engine.joint(u, pair), 1) : this.engine.runSkill(u, u.champ[kind]);
+    // Ghép thẳng hai người: engine.duo() theo luật trận, hiệp đầu chưa cho hợp kích nên ở sân tập sẽ không có gì
+    const pair = kind === 'duo' && { mate: this.engine.units[1], d: skill }, results = pair ? this.engine.runSkill(u, this.engine.joint(u, pair), 1) : this.engine.runSkill(u, u.champ[kind]);
     await playSkill(this, this.views, u, { t: 'skill', ...(pair && { duo: skill.id, mate: pair.mate.uid }), uid: u.uid, kind, name: skill.name, results, snap: this.engine.snapshot(u) });
   }
 }
