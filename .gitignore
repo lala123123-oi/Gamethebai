@@ -5,5 +5,4 @@ dist
 android/khoa.txt
 *.keystore
 # File dựng ra được từ mã nguồn
-TanLua.apk
 TanLua-mobile.html

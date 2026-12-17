@@ -9,6 +9,8 @@ Kiểm tra luật và độ khó các ải: `npm test`.
 
 ## Đưa lên điện thoại
 
+Cách nhanh nhất: tải [TanLua.apk](TanLua.apk) về máy Android rồi bấm cài.
+
 `npm run build` gói cả game vào một file `dist/index.html` (khoảng 2,5 MB, không cần mạng). Đăng file đó lên web, hoặc chép sang điện thoại Android rồi mở bằng Chrome. Tiến trình chơi lưu riêng trên từng máy.
 
 `npm run apk` làm app Android `TanLua.apk` (cần JDK và Android SDK, mặc định ở `D:/Android/Sdk`). Giữ kỹ `android/tanlua.keystore` và `android/khoa.txt`: mất hai file này thì bản mới không cài đè lên bản cũ được, phải gỡ app và mất tiến trình.
