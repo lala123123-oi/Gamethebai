@@ -4,6 +4,7 @@ import { soundButton } from './ui.js';
 import { play } from '../audio/sound.js';
 import { save, toggleRich } from '../progress/save.js';
 import { xpNeeded } from '../progress/stages.js';
+import { onPress } from './press.js';
 
 export function playerBar(scene) {
   const box = scene.add.container(0, HEAD), g = scene.add.graphics(), need = xpNeeded(save.level);
@@ -18,7 +19,7 @@ export function playerBar(scene) {
   g.fillStyle(0xe8b84a).fillCircle(590, 48, 14).fillStyle(0x8a6222).fillCircle(590, 48, 8);
   text(614, 40, save.rich ? 'Vô hạn' : save.gold.toLocaleString('vi-VN'), FONT.text(24, '#ffd98a', true)).setOrigin(0, 0.5);
   text(614, 66, save.rich ? 'Chạm để tắt' : 'Chạm: vô hạn', FONT.text(15, '#b89c78')).setOrigin(0, 0.5);
-  box.add(scene.add.zone(642, 46, 152, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => { toggleRich(); play('coin'); scene.scene.restart(); }));
+  box.add(onPress(scene.add.zone(642, 46, 152, 84).setInteractive({ useHandCursor: true }), () => { toggleRich(); play('coin'); scene.scene.restart(); }));
   box.add(soundButton(scene, 484, 48, { w: 146, h: 52, size: 21 }));
   return box;
 }
@@ -32,6 +33,6 @@ export function navBar(scene) {
     const on = scene.scene.key === key;
     if (on) g.fillStyle(COLOR.red).fillRect(i * w + 8, y + 10, w - 16, 68);
     scene.add.text(i * w + w / 2, y + 44, label, FONT.title(30, on ? '#ffe2a8' : '#b89c78')).setOrigin(0.5);
-    scene.add.zone(i * w + w / 2, y + 43, w, 86).setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!on) { play('tap'); scene.scene.start(key); } });
+    onPress(scene.add.zone(i * w + w / 2, y + 43, w, 86).setInteractive({ useHandCursor: true }), () => { if (!on) { play('tap'); scene.scene.start(key); } });
   });
 }

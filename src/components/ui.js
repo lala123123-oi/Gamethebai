@@ -2,6 +2,7 @@
 import { COLOR, FONT, SIZE, END } from '../config.js';
 import { skinKey } from './skin.js';
 import { cycleMode, modeName, play } from '../audio/sound.js';
+import { onPress } from './press.js';
 
 // Phong cảnh phủ kín màn hình, máy dài thì phóng to ra
 export const backdrop = (scene, key) => scene.add.image(360, 640, key).setScale(SIZE.h / 1280);
@@ -26,7 +27,8 @@ export function button(scene, x, y, label, onClick, { w = 280, h = 60, size = 28
   const text = scene.add.text(0, -2, label, FONT.title(size, enabled ? '#f6e0b0' : '#8d7a60')).setOrigin(0.5);
   box.add([normal, hover, text]).setSize(w, h).setInteractive({ useHandCursor: true });
   box.on('pointerover', () => hover.setVisible(true)).on('pointerout', () => { hover.setVisible(false); box.setScale(1); });
-  box.on('pointerdown', () => box.setScale(0.96)).on('pointerup', () => { box.setScale(1); play('tap'); onClick(); });
+  box.on('pointerdown', () => box.setScale(0.96));
+  onPress(box, () => { box.setScale(1); play('tap'); onClick(); });
   box.label = text;
   return box;
 }
