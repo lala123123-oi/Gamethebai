@@ -1,5 +1,4 @@
-// Làm bản cập nhật cho app đã cài: npm run capnhat → ban.txt và game.gz trong thư mục gamethebai-capnhat nằm cạnh tan-lua.
-// Thư mục đó là kho công khai github.com/wangbao304/gamethebai-capnhat: đẩy lên là các máy tự tải (xem Updater.java).
+// Làm bản cập nhật cho app đã cài: npm run capnhat → capnhat/ban.txt và capnhat/game.gz. Đẩy lên GitHub là các máy tự tải (xem Updater.java). Kho phải công khai.
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -18,4 +17,4 @@ export function pack(html, number, dir) {
   fs.writeFileSync(path.join(dir, 'game.gz'), gz); fs.writeFileSync(path.join(dir, 'ban.txt'), [...head, sign].join('\n') + '\n');
   return gz.length;
 }
-if (!process.env.CHI_LAY_HAM) console.log(`Bản cập nhật ${code}: ${(pack(fs.readFileSync(path.join(root, 'dist/index.html')), code, path.join(root, '../gamethebai-capnhat')) / 1e6).toFixed(1)} MB`);
+if (!process.env.CHI_LAY_HAM) console.log(`Bản cập nhật ${code}: ${(pack(fs.readFileSync(path.join(root, 'dist/index.html')), code, path.join(root, 'capnhat')) / 1e6).toFixed(1)} MB`);

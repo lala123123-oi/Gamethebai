@@ -25,8 +25,7 @@ public class MainActivity extends Activity {
   private static final int MIN_CHROME = 94;
   // Nơi để bản cập nhật, thử lần lượt từ trên xuống
   private static final String[] SOURCES = {
-    "https://raw.githubusercontent.com/wangbao304/gamethebai/main/capnhat/",
-    "https://raw.githubusercontent.com/wangbao304/gamethebai-capnhat/main/",
+    "https://raw.githubusercontent.com/lala123123-oi/Gamethebai/main/capnhat/",
   };
   private static final long TRIAL = 15000; // bản tải về mà lỗi trong khoảng này thì quay về bản trong app
   private WebView web;
