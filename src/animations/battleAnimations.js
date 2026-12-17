@@ -1,5 +1,5 @@
 // Diễn các sự kiện của Combat Engine thành chuyển động. Mỗi hàm trả về Promise.
-import { FONT } from '../config.js';
+import { FONT, HEAD, SIZE, TOP } from '../config.js';
 import { STATUS } from '../effects/statusEffects.js';
 import { play } from '../audio/sound.js';
 import { ATTACKS, dash } from './attacks.js';
@@ -23,26 +23,34 @@ export function floatText(scene, view, text, color, size = 28) {
   scene.tweens.add({ targets: t, y: t.y - 70, alpha: 0, duration: 750, delay: 260, onComplete: () => t.destroy() });
 }
 
-// Số sát thương: đập vào mắt rồi văng lên theo đường cong
-function damageText(scene, view, text, color, size, crit) {
-  const side = Math.random() < 0.5 ? -1 : 1, c = view.isBoss && !view.staged ? view.aim() : view.center, x = c.x + side * Math.random() * 26, y = c.y - 10;
-  const t = scene.add.text(x, y, text, FONT.title(size, color)).setOrigin(0.5).setDepth(2000).setScale(crit ? 2.6 : 1.9).setAlpha(0.4).setAngle(side * (crit ? 8 : 3)).setStroke('#1a0806', 8);
-  if (crit) { const s = picture(scene, 'star', x, y, 190, 1999).setTint(0xffb020).setBlendMode('ADD'); scene.tweens.add({ targets: s, angle: 60, scale: s.scale * 1.5, alpha: 0, duration: 320, onComplete: () => s.destroy() }); }
+// Số sát thương: đập vào mắt rồi văng lên theo đường cong. crowd: nhiều mục tiêu đứng sát nhau, số nhỏ lại và bay thẳng để không đè lên nhau. nth: nhát thứ mấy lên cùng một mục tiêu, đứng so le
+function damageText(scene, view, text, color, size, crit, crowd, nth = 0) {
+  const side = nth % 2 ? 1 : -1, c = view.isBoss && !view.staged ? view.aim() : view.center, x = crowd ? c.x : c.x + side * (nth ? 34 : 8), y = c.y - 10 + [0, 44, -44, 88][nth % 4];
+  const t = scene.add.text(x, y, text, FONT.title(crowd ? Math.min(crit ? 50 : 42, size) : size, color)).setOrigin(0.5).setDepth(crit ? 2001 : 2000).setScale(crowd ? 1.35 : crit ? 2.6 : 1.9).setAlpha(0.4).setAngle(side * (crit ? 8 : 3)).setStroke('#1a0806', 8);
+  if (crit) { const s = picture(scene, 'star', x, y, crowd ? 130 : 190, 1999).setTint(0xffb020).setBlendMode('ADD'); scene.tweens.add({ targets: s, angle: 60, scale: s.scale * 1.5, alpha: 0, duration: 320, onComplete: () => s.destroy() }); }
   scene.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 120, ease: 'Cubic.in' });
-  scene.tweens.add({ targets: t, x: x + side * 46, duration: 900, delay: 160 });
-  scene.tweens.add({ targets: t, y: y - 84, duration: 420, delay: 160, ease: 'Quad.out' });
+  if (!crowd) scene.tweens.add({ targets: t, x: x + side * 46, duration: 900, delay: 160 });
+  scene.tweens.add({ targets: t, y: y - (crowd ? 46 : 84), duration: 420, delay: 160, ease: 'Quad.out' });
   scene.tweens.add({ targets: t, alpha: 0, duration: 300, delay: 760, onComplete: () => t.destroy() });
 }
 
-// Bảng đếm liên kích cho chiêu đánh nhiều nhát
-function comboBoard(scene, total) {
+// Bảng đếm liên kích cho chiêu đánh nhiều nhát: nằm sát dưới thanh trên, bên phải, không che thẻ nào
+function comboBoard(scene, total, boss) {
   if (total < 3) return { add() {}, close() {} };
-  const n = scene.add.text(0, 0, '', FONT.title(60, '#ffe08a')).setOrigin(1, 0.5).setStroke('#3a0c06', 10), sum = scene.add.text(0, 46, '', FONT.title(34, '#ffffff')).setOrigin(1, 0.5).setStroke('#3a0c06', 8);
-  const box = scene.add.container(700, 556, [n, sum]).setDepth(2050).setAlpha(0);
+  const n = scene.add.text(0, 0, '', FONT.title(34, '#ffe08a')).setOrigin(1, 0.5), sum = scene.add.text(0, 2, '', FONT.text(28, '#ffffff', true)).setOrigin(1, 0.5), plate = scene.add.graphics();
+  const inner = scene.add.container(0, 0, [plate, n, sum]), box = scene.add.container(0, 0, [inner]).setDepth(2450).setAlpha(0), cam = scene.cameras.main, at = { x: SIZE.w - 14, y: (boss ? 214 : 122) + HEAD };
+  // Ống kính phóng to hay rung thì bảng vẫn đứng yên một chỗ trên màn hình
+  const pin = () => { const z = cam.zoom, mx = cam.scrollX + SIZE.w / 2, my = cam.scrollY + SIZE.h / 2; box.setPosition(mx + (at.x - SIZE.w / 2) / z, my + (at.y - TOP - SIZE.h / 2) / z).setScale(1 / z); };
+  pin(); scene.events.on('prerender', pin); box.once('destroy', () => scene.events.off('prerender', pin));
   let hits = 0, all = 0;
   return {
-    add(amount) { hits++; all += amount; n.setText(`Liên kích ${hits}`); sum.setText(all.toLocaleString('vi-VN')); box.setAlpha(1).setScale(1.35); scene.tweens.add({ targets: box, scale: 1, duration: 130, ease: 'Quad.out' }); },
-    close() { scene.tweens.add({ targets: box, alpha: 0, x: 740, delay: 520, duration: 260, onComplete: () => box.destroy() }); },
+    add(amount) {
+      hits++; all += amount; n.setText(`Liên kích ${hits}`); sum.setText(all.toLocaleString('vi-VN')).setX(-16); n.setX(-34 - sum.width);
+      const w = n.width + sum.width + 64, p = [[-w, -25], [0, -25], [0, 25], [-w + 18, 25]].map(([x, y]) => ({ x, y }));
+      plate.clear().fillStyle(0x120709, 0.9).fillPoints(p, true).lineStyle(3, 0xd0a45a).strokePoints(p, true);
+      box.setAlpha(1); scene.tweens.killTweensOf(inner); inner.setScale(1.12); scene.tweens.add({ targets: inner, scale: 1, duration: 130, ease: 'Quad.out' });
+    },
+    close() { scene.tweens.add({ targets: box, alpha: 0, delay: 620, duration: 240, onComplete: () => box.destroy() }); },
   };
 }
 
@@ -109,7 +117,7 @@ function finish(scene, views, v, theme) {
 // Hiện kết quả từng hiệu ứng lên mục tiêu. theme: màu của tướng ra đòn; big: đang là tuyệt kỹ
 async function showResults(scene, views, results, gap, { perHit, perWave, me, theme, big, id } = {}) {
   let n = 0, wave = -1;
-  const blows = results.filter((r) => r.kind === 'damage'), board = comboBoard(scene, blows.length), end = blows.at(-1);
+  const blows = results.filter((r) => r.kind === 'damage'), foes = new Set(blows.map((r) => r.uid)).size, crowd = foes > 2 && blows.length === foes, board = comboBoard(scene, blows.length, [...views.values()].some((x) => x.isBoss)), end = blows.at(-1);
   for (const r of results) {
     const v = views.get(r.uid);
     if (perWave && r.kind === 'damage') {
@@ -124,7 +132,7 @@ async function showResults(scene, views, results, gap, { perHit, perWave, me, th
     }
     v.apply(r.snap);
     playResult(r, id);
-    if (r.kind === 'damage') { hitReact(scene, v, theme?.colors[0] ?? TINT[r.type], r.crit || big); damageText(scene, v, r.blocked === r.amount ? 'Khiên đỡ' : `-${r.amount - r.blocked}`, r.crit ? '#ffd24a' : big ? '#fff0c0' : '#ff8a6a', 36 + (r.crit ? 14 : 0) + (big ? 14 : 0), r.crit); if (r.note) floatText(scene, me, r.note, '#c8f0ff', 30); board.add(r.amount); if (r.crit && !big) lens(scene).hold(55); if (r.dead) finish(scene, views, v, theme); if (gap) await wait(scene, gap); }
+    if (r.kind === 'damage') { hitReact(scene, v, theme?.colors[0] ?? TINT[r.type], r.crit || big); damageText(scene, v, r.blocked === r.amount ? 'Khiên đỡ' : `-${r.amount - r.blocked}`, r.crit ? '#ffd24a' : big ? '#fff0c0' : '#ff8a6a', 36 + (r.crit ? 14 : 0) + (big ? 14 : 0), r.crit, crowd, blows.filter((x) => x.uid === r.uid).indexOf(r)); if (r.note) floatText(scene, me, r.note, '#c8f0ff', 30); board.add(r.amount); if (r.crit && !big) lens(scene).hold(55); if (r.dead) finish(scene, views, v, theme); if (gap) await wait(scene, gap); }
     if (r.kind === 'heal') { burst(scene, v.center, 0x9fd06a, 8); floatText(scene, v, `+${r.amount}`, '#b8e07a', 30); }
     if (r.kind === 'shield') { ring(scene, v.center, 0xffe9a0, 110, 360); floatText(scene, v, `Khiên ${r.amount}`, '#fff0c0', 24); }
     if (r.kind === 'cleanse') { burst(scene, v.center, 0xffffff, 14); floatText(scene, v, `Giải ${STATUS[r.id].name}`, '#ffffff', 24); }
@@ -137,7 +145,7 @@ async function showResults(scene, views, results, gap, { perHit, perWave, me, th
     if (r.kind === 'ready') floatText(scene, v, 'Hồi chiêu', '#c8d8ff', 24);
     if (r.kind === 'extraTurn') floatText(scene, v, 'Đi ngay', '#ffe08a', 30);
     if (r.kind === 'move') v.moveTo(r.row, r.lane);
-    if (r.kind === 'status' && !r.quiet) floatText(scene, v, STATUS[r.id].name, STATUS[r.id].color, 24);
+    if (r.kind === 'status' && !r.quiet) floatText(scene, crowd ? { center: { x: v.center.x, y: v.center.y + 74 } } : v, STATUS[r.id].name, STATUS[r.id].color, 24); // đông mục tiêu: chữ nằm dưới con số
   }
   board.close();
 }

@@ -25,7 +25,6 @@ export class CombatEngine {
     this.round = 0;
     this.queue = [];
     this.winner = null;
-    this.fused = {}; // đội nào đã hợp thể
     this.duoNext = {}; // cặp nào, hiệp mấy thì hợp kích lại được
     this.fallen = 0; // số người đã gục mà nội tại 'death' đã tính
     const build = (side) => (slot) => {
@@ -350,7 +349,7 @@ export class CombatEngine {
   // Hợp thể được hay chưa: điều kiện ghi ở champions/fusions.js
   fusion(u) {
     const { d, mate } = this.bond(u);
-    if (!mate || this.round < FUSE.from || this.fused[u.side] || this.duoNext[`${u.side}.${d.id}`] === undefined || u.energy < RULES.maxEnergy) return null;
+    if (!mate || this.round < FUSE.from || this.duoNext[`${u.side}.${d.id}`] === undefined || u.energy < RULES.maxEnergy) return null;
     return this.fated(u, mate) && [u, mate].every((x) => !this.has(x, 'skip') && !this.has(x, 'basicOnly')) ? { mate, d } : null;
   }
   // u hóa thành chiến thần của cặp, bạn rời sân (không tính là gục)
@@ -364,7 +363,6 @@ export class CombatEngine {
     Object.assign(u, { hp: u.champ.stats.hp, shield: Math.max(u.shield, mate.shield), energy: RULES.maxEnergy, cooldown: 0, died: true });
     for (const id of Object.keys(u.status)) if (STATUS[id].bad) delete u.status[id];
     Object.assign(mate, { alive: false, merged: true, hp: 0, energy: 0, shield: 0, status: {} });
-    this.fused[u.side] = d.id;
     return { t: 'fuse', uid: u.uid, mate: mate.uid, duo: d.id, name: form.name, snap: this.snapshot(u) };
   }
 

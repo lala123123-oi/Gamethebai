@@ -1,5 +1,5 @@
 // Hợp Thể: cặp hợp kích nhập làm một chiến thần cho tới hết trận. Điều kiện khắt khe, xem CombatEngine.fusion():
-//   cả hai ở bậc cuối, cùng đeo thần binh, đã hợp kích trong trận, người tới lượt đủ 100 nộ và không ai bị khống chế; mỗi đội một lần mỗi trận.
+//   cả hai ở bậc cuối, cùng đeo thần binh, đã hợp kích trong trận, người tới lượt đủ 100 nộ và không ai bị khống chế; mỗi cặp một lần mỗi trận, một đội sáu người có thể có ba cặp.
 // Công là tổng của hai người nên con số % dưới đây nhỏ mà đòn rất nặng. Cảnh diễn ở animations/fusionScenes.js, hình vẽ ở assets/fusionArt.js
 import { championById } from './champions.js';
 import { DUOS, duosIn } from './duos.js';

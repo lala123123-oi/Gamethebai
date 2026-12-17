@@ -11,7 +11,7 @@ let page = 0;
 let chosen = null; // nhớ tướng đang xem khi chuyển qua lại giữa các màn
 export const chosenHero = () => (save.owned.includes(chosen) ? chosen : (chosen = save.captain));
 
-export function pickHero(id) { if (save.owned.includes(id)) chosen = id; }
+export function pickHero(id) { const at = save.owned.indexOf(id); if (at >= 0) { chosen = id; page = Math.floor(at / 5); } }
 
 export function heroRow(scene, box, y, onPick) {
   // Đủ chỗ cho 6 thẻ; đông hơn thì 5 thẻ và một nút sang trang

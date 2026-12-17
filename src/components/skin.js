@@ -106,6 +106,7 @@ export function regalia(scene, hero, id, evo = evoOf(id)) {
     if (evo > 2) box.add(scene.add.particles(0, unit * 330, 'spark', { x: { min: -unit * 300, max: unit * 300 }, speedY: { min: -unit * 420, max: -unit * 160 }, lifespan: 2200, frequency: 70, scale: { start: 0.9, end: 0 }, tint: [EVOLUTION[3].color, ...t.colors], blendMode: 'ADD' }));
   }
   box.add([light, w]);
+  box.once('destroy', () => scene.tweens?.killTweensOf([...box.list])); // đổi tướng liên tục cũng không dồn hiệu ứng cũ lại
   scene.tweens.add({ targets: w, scaleX: k * 1.05, scaleY: k * 0.97, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   scene.tweens.add({ targets: light, alpha: 0.2, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   return box;

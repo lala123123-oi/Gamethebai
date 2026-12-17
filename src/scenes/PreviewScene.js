@@ -43,7 +43,7 @@ export class PreviewScene extends Phaser.Scene {
 
   create() {
     const { id, kind, evo, back } = this.show;
-    const c = championById(id), form = FUSIONS[duoOf(id).id], skill = kind === 'fuse' ? { name: `${form.name}: ${form.ultimate.name}`, text: `${form.ultimate.text} Cần cả hai Phong Thánh, đeo thần binh, đã hợp kích trong trận, một người đầy nộ, không ai bị khống chế. Từ hiệp ${FUSE.from}, mỗi trận một lần.` } : kind === 'duo' ? duoOf(id) : kind === 'ultimate' ? ultimateOf(c, evo) : c[kind], at = CHAMPIONS.indexOf(c), go = (next) => this.scene.restart({ id, kind, evo, back, ...next });
+    const c = championById(id), form = FUSIONS[duoOf(id).id], skill = kind === 'fuse' ? { name: `${form.name}: ${form.ultimate.name}`, text: `${form.ultimate.text} Cần cả hai Phong Thánh, đeo thần binh, đã hợp kích trong trận, một người đầy nộ, không ai bị khống chế. Từ hiệp ${FUSE.from}, mỗi cặp một lần.` } : kind === 'duo' ? duoOf(id) : kind === 'ultimate' ? ultimateOf(c, evo) : c[kind], at = CHAMPIONS.indexOf(c), go = (next) => this.scene.restart({ id, kind, evo, back, ...next });
     music('home');
     backdrop(this, 'bg-battle');
     this.engine = new CombatEngine(...teams(id, evo), championById);

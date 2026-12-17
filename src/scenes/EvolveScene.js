@@ -24,7 +24,7 @@ export class EvolveScene extends Phaser.Scene {
   constructor() { super(frame('Evolve')); }
 
   // id: tướng cần mở sẵn, khi quay về từ màn xem thử chiêu
-  init({ id } = {}) { if (id) pickHero(id); trimSkins(this, chosenHero()); this.busy = false; }
+  init({ id } = {}) { this.sys.settings.data = {}; /* Phaser nhớ dữ liệu cũ, không xóa thì lần nào mở lại cũng về tướng này */ if (id) pickHero(id); trimSkins(this, chosenHero()); this.busy = false; }
   preload() { const id = chosenHero(); queueLobby(this, id); queueSkin(this, id, evoOf(id)); queueSkin(this, id, Math.min(MAX_EVO, evoOf(id) + 1)); }
 
   create() {

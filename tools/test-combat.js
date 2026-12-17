@@ -222,7 +222,7 @@ assert.equal(seen.size, 80, 'mỗi tướng phải dùng đủ 3 loại đòn v�
   }
   console.log('Hợp kích OK.');
 
-// Hợp thể: thiếu một điều kiện là không được; đủ thì máu đầy, miễn khống chế, bạn rời sân, mỗi trận một lần
+// Hợp thể: thiếu một điều kiện là không được; đủ thì máu đầy, miễn khống chế, bạn rời sân, mỗi cặp một lần
 {
   const { FUSE, FUSIONS, fusionsIn } = await import('../src/champions/fusions.js');
   assert.equal(Object.keys(FUSIONS).length, DUOS.length);
@@ -231,7 +231,7 @@ assert.equal(seen.size, 80, 'mỗi tướng phải dùng đủ 3 loại đòn v�
     const ready = (over, change = () => {}) => { const e = new CombatEngine(slots(over), slots(), championById), [u, m] = e.units; e.duoNext[`ally.${d.id}`] = 5; e.round = FUSE.from; u.energy = 100; change(e, u, m); return [e, u, m]; };
     const can = (...a) => { const [e, u] = ready(...a); return !!e.fusion(u); };
     assert.ok(can()); assert.ok(!can({ evo: 2 })); assert.ok(!can({ gear: {} }));
-    assert.ok(!can({}, (e) => { e.duoNext = {}; })); assert.ok(!can({}, (e) => { e.round = FUSE.from - 1; })); assert.ok(!can({}, (e, u) => { u.energy = 99; })); assert.ok(!can({}, (e, u, m) => { m.status.stun = { turns: 1 }; })); assert.ok(!can({}, (e) => { e.fused.ally = 'x'; }));
+    assert.ok(!can({}, (e) => { e.duoNext = {}; })); assert.ok(!can({}, (e) => { e.round = FUSE.from - 1; })); assert.ok(!can({}, (e, u) => { u.energy = 99; })); assert.ok(!can({}, (e, u, m) => { m.status.stun = { turns: 1 }; })); 
     const [e, u, m] = ready(), hp = u.champ.stats.hp + m.champ.stats.hp, ev = e.merge(u, e.fusion(u));
     assert.equal(ev.t, 'fuse'); assert.ok(u.hp === u.champ.stats.hp && u.hp > hp * 1.4); assert.ok(!m.alive && !e.team('ally').includes(m)); assert.equal(u.energy, 100);
     for (const v of [...Object.values(u.champ.stats), ...Object.values(ev.snap)]) if (typeof v === 'number') assert.ok(Number.isFinite(v));
@@ -239,6 +239,11 @@ assert.equal(seen.size, 80, 'mỗi tướng phải dùng đủ 3 loại đòn v�
     const hit = e.act(u)[0]; assert.equal(hit.kind, 'ultimate'); assert.ok(hit.results.filter((r) => r.kind === 'damage').length >= 6); assert.equal(e.fusion(u), null);
     assert.deepEqual(fusionsIn(slots()).some((x) => x.id === d.id), true); assert.ok(!fusionsIn(slots({ evo: 2 })).some((x) => x.id === d.id));
   }
+  // Ba cặp trong một đội: cả ba đều hợp thể được, còn ba người trên sân
+  const ids = DUOS.slice(0, 3).flatMap((d) => d.pair), full = () => ids.map((id, i) => ({ id, row: i < 3 ? 'front' : 'back', lane: i % 3, evo: 3, gear: { relic: true } })), e = new CombatEngine(full(), full(), championById);
+  e.round = FUSE.from;
+  for (const d of DUOS.slice(0, 3)) { e.duoNext[`ally.${d.id}`] = 5; const u = e.units.find((x) => x.side === 'ally' && x.champ.id === d.pair[0]); u.energy = 100; assert.equal(e.merge(u, e.fusion(u)).duo, d.id); }
+  assert.equal(e.team('ally').length, 3); assert.ok(e.team('ally').every((x) => x.champ.fused)); assert.equal(e.winner ?? null, null);
   console.log('Hợp thể OK.');
 }
 }
