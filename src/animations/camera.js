@@ -71,9 +71,15 @@ const pipeline = () => class extends Phaser.Renderer.WebGL.Pipelines.PostFXPipel
 
 const MID = { x: SIZE.w / 2, y: 640 }, MAX_WAVES = 3;
 
+// Mức động của màn hình, chỉnh một chỗ cho mọi chiêu. shake: độ rung nhân với, top: trần độ rung, ms: rung lâu nhất, rest: nghỉ giữa hai lần rung;
+// kick: giật phóng to, focus: tiến gần, shock: sóng méo, blur: nhòe, split: màn bị chém lệch
+const CALM = { shake: 0.2, top: 0.0025, ms: 180, rest: 700, kick: 0.3, kickTop: 0.035, focus: 0.5, shock: 0.4, blur: 0.45, split: 0.4 };
+
 class Lens {
   constructor(scene) {
-    this.scene = scene; this.cam = scene.cameras.main;
+    this.scene = scene; this.cam = scene.cameras.main; this.still = 0;
+    const shake = this.cam.shake;
+    this.cam.shake = (ms = 100, power = 0.05) => { if (this.still > 0) return this.cam; this.still = CALM.rest; return shake.call(this.cam, Math.min(CALM.ms, ms), Math.min(CALM.top, power * CALM.shake)); };
     this.waves = []; this.zoom = 0; this.zoomTo = 0; this.zoomFor = 0; this.punch = 0; this.at = { ...MID };
     this.bloom = this.dark = this.bloomTo = this.darkTo = this.blurBy = 0; this.blurAt = MID;
     this.cut = null; this.inkFor = this.inkFade = 0; this.holdFor = 0; this.holding = false;
@@ -88,23 +94,24 @@ class Lens {
   get speed() { return this.scene.speed ?? 1; }
 
   // Sóng méo không gian lan ra từ một điểm
-  shock({ x, y }, power = 1, dur = 560, reach = 620) { this.waves.unshift({ x, y, power, dur, reach, t: 0 }); this.waves.length = Math.min(this.waves.length, MAX_WAVES); return this; }
+  shock({ x, y }, power = 1, dur = 560, reach = 620) { this.waves.unshift({ x, y, power: power * CALM.shock, dur, reach, t: 0 }); this.waves.length = Math.min(this.waves.length, MAX_WAVES); return this; }
   // Giật ống kính về phía một điểm rồi nhả
-  kick(amount, at = MID) { this.punch = Math.min(0.2, Math.max(this.punch, amount)); this.at = { x: at.x, y: at.y }; return this; }
+  kick(amount, at = MID) { this.punch = Math.min(CALM.kickTop, Math.max(this.punch, amount * CALM.kick)); this.at = { x: at.x, y: at.y }; return this; }
   // Tiến lại gần một điểm trong ms
-  focus(at, zoom, ms) { this.zoomTo = zoom; this.zoomFor = ms; this.at = { x: at.x, y: at.y }; return this; }
-  blur(at, power = 0.6) { this.blurBy = power; this.blurAt = at; return this; }
+  focus(at, zoom, ms) { this.zoomTo = zoom * CALM.focus; this.zoomFor = ms; this.at = { x: at.x, y: at.y }; return this; }
+  blur(at, power = 0.6) { this.blurBy = power * CALM.blur; this.blurAt = at; return this; }
   // Không khí khi vận tuyệt kỹ: sáng rực và tối rìa
   mood(bloom, dark) { this.bloomTo = bloom; this.darkTo = dark; return this; }
   // Một khung hình kiểu tranh mực, rồi trở lại như cũ
   ink(color, ms = 70) { this.inkColor = [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255]; this.inkFor = ms; this.inkFade = 1; return this; }
   // Màn hình bị chém lệch theo một đường. angle tính bằng độ
-  split({ x, y }, angle, px = 34, hold = 150) { this.cut = { x, y, a: angle / 57.3, px, hold, t: 0 }; return this; }
+  split({ x, y }, angle, px = 34, hold = 150) { this.cut = { x, y, a: angle / 57.3, px: px * CALM.split, hold, t: 0 }; return this; }
   // Khựng hình (rate nhỏ) hoặc quay chậm (rate lớn hơn)
   hold(ms, rate = 0.04) { this.holdFor = Math.max(this.holdFor, ms / this.speed); this.rate = rate; this.pace(rate); this.holding = true; return this; }
   pace(rate) { this.scene.tweens.timeScale = this.scene.time.timeScale = this.speed * rate; }
 
   step(raw) {
+    this.still -= raw;
     const ms = Math.min(raw, 50) * this.speed, near = (a, b, t) => a + (b - a) * Math.min(1, ms / t);
     if (this.holding && (this.holdFor -= raw) <= 0) { this.holding = false; this.holdFor = 0; this.pace(1); }
     if ((this.zoomFor -= ms) < 0) this.zoomTo = 0;

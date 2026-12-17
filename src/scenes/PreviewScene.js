@@ -30,7 +30,7 @@ function teams(id, evo) {
 }
 
 export class PreviewScene extends Phaser.Scene {
-  constructor() { super(frame('Preview')); }
+  constructor() { super(frame('Preview')); this.tight = true; }
 
   // evo: bậc tiến hóa muốn xem, không ghi thì theo bậc đang có; back: màn quay về
   init({ id = CHAMPIONS[0].id, kind = 'ultimate', evo = evoOf(id), back = 'Collection' } = {}) { this.show = { id, kind, evo: kind === 'fuse' ? MAX_EVO : evo, back }; // hợp thể chỉ có ở bậc cuối
@@ -64,7 +64,7 @@ export class PreviewScene extends Phaser.Scene {
     // Chạm lại vào chiêu đang chọn là diễn lại
     const tier = EVOLUTION[evo], own = evoOf(id);
     top(button(this, 590, 1056 + FOOT, evo ? `Bậc ${evo}` : 'Chưa tiến hóa', () => go({ evo: (evo + 1) % (MAX_EVO + 1), ...(kind === 'fuse' && { kind: 'duo' }) }), { w: 206, h: 50, size: 23 })).label.setColor(tier.css);
-    top(this.add.text(700, 112 + HEAD, evo === own ? tier.name : `Xem thử: ${tier.name}`, FONT.text(22, tier.css, true)).setOrigin(1, 0.5).setStroke('#14090c', 5));
+    top(this.add.text(360, 130 + HEAD, evo === own ? tier.name : `Xem thử: ${tier.name}`, FONT.text(22, tier.css, true)).setOrigin(0.5).setStroke('#14090c', 5));
     KINDS.forEach(([k, label], i) => top(button(this, 64 + i * 118.4, 1228 + FOOT, label, () => go({ kind: k }), { w: 114, h: 72, size: 20, primary: k === kind })));
     top(button(this, 656, 1228 + FOOT, 'Trở Lại', () => this.scene.start(back, { id }), { w: 114, h: 72, size: 20 }));
     lens(this);

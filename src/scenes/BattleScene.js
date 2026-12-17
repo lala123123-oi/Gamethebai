@@ -61,9 +61,10 @@ export class BattleScene extends Phaser.Scene {
     this.add.text(20, 2 + HEAD, title, FONT.title(28)).setDepth(2500);
     this.roundText = this.add.text(22, 50 + HEAD, boss ? `Hiệp 1/${BOSS_ROUNDS}` : 'Hiệp 1', FONT.text(22, '#d8b478', true)).setDepth(2500);
     this.order = this.add.container(0, 46 + HEAD).setDepth(2500);
-    panel(this, 12, 1022 + FOOT, 696, 154, { alpha: 0.92 }).setDepth(2400);
+    this.frames = [panel(this, 12, 1116 + FOOT, 696, 60, { alpha: 0.92 }), panel(this, 12, 1022 + FOOT, 696, 154, { alpha: 0.92 })].map((p) => p.setDepth(2400));
     this.lines = [];
     this.logText = this.add.text(34, 1032 + FOOT, '', { ...FONT.text(19), wordWrap: { width: 652 } }).setDepth(2500);
+    this.onStage(false);
 
     this.speedButton = button(this, 130, 1228 + FOOT, '', () => { save.speed = (save.speed % 3) + 1; store(); this.applySpeed(); }, { w: 222, h: 72, size: 28 }).setDepth(2500);
     soundButton(this, 360, 1228 + FOOT, { w: 222, h: 72, size: 28 }).setDepth(2500);
@@ -94,8 +95,22 @@ export class BattleScene extends Phaser.Scene {
   // Nhật ký: bỏ dòng cũ khi đầy khung
   log(line) {
     this.lines.push(line);
-    this.logText.setText(this.lines);
-    while (this.logText.height > 136 && this.lines.length > 1) { this.lines.shift(); this.logText.setText(this.lines); }
+    if (this.lines.length > 6) this.lines.shift();
+    this.showLog();
+  }
+  showLog() {
+    const max = this.staged ? 136 : 52;
+    let from = 0;
+    do this.logText.setText(this.lines.slice(from)); while (this.logText.height > max && ++from < this.lines.length);
+    // Một dòng thôi mà vẫn dài quá khung thì cắt bớt đuôi
+    for (let words = (this.lines.at(-1) ?? '').split(' '); this.logText.height > max && words.length > 1;) { words = words.slice(0, -2); this.logText.setText(`${words.join(' ')}...`); }
+  }
+  // Khung nhật ký bình thường thấp để nhường chỗ cho bài; khi diễn tuyệt kỹ thì cao lên, che chân cảnh
+  onStage(on) {
+    this.staged = on;
+    this.frames.forEach((p, i) => p.setVisible(on === !!i));
+    this.logText.setY((on ? 1032 : 1121) + FOOT);
+    this.showLog();
   }
 
   drawOrder(currentUid) {

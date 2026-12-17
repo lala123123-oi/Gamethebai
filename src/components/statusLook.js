@@ -5,7 +5,7 @@ const sparks = (scene, cfg) => scene.add.particles(0, 0, 'spark', { x: { min: LE
 
 // Vòng khí hộ thể quanh thẻ
 function barrier(scene, tint, width) {
-  const g = scene.add.graphics().setBlendMode('ADD'), pts = [[-50, -92], [50, -92], [78, -62], [78, 46], [0, 94], [-78, 46], [-78, -62]].map(([x, y]) => ({ x, y }));
+  const g = scene.add.graphics().setBlendMode('ADD'), pts = [[-62, -90], [62, -90], [76, -76], [76, 76], [62, 90], [-62, 90], [-76, 76], [-76, -76]].map(([x, y]) => ({ x, y }));
   g.fillStyle(tint, 0.13).fillPoints(pts, true).lineStyle(width * 2.6, tint, 0.28).strokePoints(pts, true).lineStyle(width, tint, 0.95).strokePoints(pts, true);
   scene.tweens.add({ targets: g, alpha: 0.5, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   return g;
@@ -14,7 +14,7 @@ function barrier(scene, tint, width) {
 const LOOK = {
   burn: (s) => [sparks(s, { y: 66, speedY: { min: -170, max: -80 }, lifespan: 620, frequency: 32, scale: { start: 1.5, end: 0 }, tint: [0xff5a20, 0xff9a3c, 0xffd060] })],
   // Ma hỏa đỏ tím, cháy cao hơn lửa thường
-  hellfire: (s) => [s.add.rectangle(0, 0, 118, 138, 0x7a0a3a, 0.2), s.add.particles(0, 0, 'fx-hellflame', { x: { min: LEFT, max: RIGHT }, y: 60, speedY: { min: -150, max: -70 }, lifespan: 620, frequency: 90, scale: { start: 0.42, end: 0 } }), sparks(s, { y: 66, speedY: { min: -240, max: -110 }, lifespan: 700, frequency: 46, scale: { start: 1.3, end: 0 }, tint: [0xff2a2a, 0xa040ff] })],
+  hellfire: (s) => [s.add.rectangle(0, 0, 126, 157, 0x7a0a3a, 0.2), s.add.particles(0, 0, 'fx-hellflame', { x: { min: LEFT, max: RIGHT }, y: 60, speedY: { min: -150, max: -70 }, lifespan: 620, frequency: 90, scale: { start: 0.42, end: 0 } }), sparks(s, { y: 66, speedY: { min: -240, max: -110 }, lifespan: 700, frequency: 46, scale: { start: 1.3, end: 0 }, tint: [0xff2a2a, 0xa040ff] })],
   // Bốn cánh băng bay chậm quanh thẻ
   coldheart: (s) => {
     const spin = s.add.container(0, 0, [0, 1, 2, 3].map((i) => s.add.image(Math.cos(i * 1.571) * 80, Math.sin(i * 1.571) * 80, 'fx-icepetal').setScale(0.46).setAngle(i * 90 + 90)));
@@ -22,15 +22,15 @@ const LOOK = {
     return [spin, sparks(s, { y: -60, speedY: { min: 20, max: 60 }, lifespan: 1300, frequency: 120, scale: { start: 0.7, end: 0 }, tint: 0xd8f6ff })];
   },
   embers: (s) => [sparks(s, { y: 70, speedY: { min: -130, max: -50 }, speedX: { min: -30, max: 30 }, lifespan: 1100, frequency: 60, scale: { start: 1.1, end: 0 }, tint: [0xff2a2a, 0xff8a3a, 0xa040ff] })],
-  poison: (s) => [s.add.rectangle(0, 0, 118, 138, 0x3a8a1a, 0.22), sparks(s, { y: 64, speedY: { min: -80, max: -35 }, lifespan: 1100, frequency: 70, scale: { start: 0.5, end: 1.3 }, alpha: { start: 0.9, end: 0 }, tint: [0x7ae02a, 0xc8ff5a] })],
+  poison: (s) => [s.add.rectangle(0, 0, 126, 157, 0x3a8a1a, 0.22), sparks(s, { y: 64, speedY: { min: -80, max: -35 }, lifespan: 1100, frequency: 70, scale: { start: 0.5, end: 1.3 }, alpha: { start: 0.9, end: 0 }, tint: [0x7ae02a, 0xc8ff5a] })],
   // Ấn đầu lâu đóng ở góc thẻ, độc tím xanh sủi lên
   venom: (s) => {
     const m = s.add.image(42, 34, 'fx-venommark'); m.setScale(62 / m.width);
     s.tweens.add({ targets: m, alpha: 0.6, scale: m.scale * 1.15, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    return [s.add.rectangle(0, 0, 118, 138, 0x3a0a5a, 0.18), m, sparks(s, { y: 66, speedY: { min: -130, max: -50 }, lifespan: 1000, frequency: 46, scale: { start: 0.5, end: 1.4 }, alpha: { start: 0.9, end: 0 }, tint: [0x9aff2a, 0xb05aff] })];
+    return [s.add.rectangle(0, 0, 126, 157, 0x3a0a5a, 0.18), m, sparks(s, { y: 66, speedY: { min: -130, max: -50 }, lifespan: 1000, frequency: 46, scale: { start: 0.5, end: 1.4 }, alpha: { start: 0.9, end: 0 }, tint: [0x9aff2a, 0xb05aff] })];
   },
   weaken: (s) => [sparks(s, { y: -60, speedY: { min: 60, max: 110 }, lifespan: 1000, frequency: 90, scale: { start: 0.9, end: 0 }, tint: 0x7a8aff })],
-  slow: (s) => [s.add.rectangle(0, 0, 118, 138, 0x5a88d8, 0.28), sparks(s, { y: -62, speedY: { min: 22, max: 50 }, lifespan: 1700, frequency: 130, scale: { start: 0.7, end: 0.1 }, tint: 0xc8dcff })],
+  slow: (s) => [s.add.rectangle(0, 0, 126, 157, 0x5a88d8, 0.28), sparks(s, { y: -62, speedY: { min: 22, max: 50 }, lifespan: 1700, frequency: 130, scale: { start: 0.7, end: 0.1 }, tint: 0xc8dcff })],
   rally: (s) => [...[LEFT - 8, RIGHT + 8].map((x) => sparks(s, { x: { min: x - 6, max: x + 6 }, y: 60, speedY: { min: -240, max: -150 }, lifespan: 560, frequency: 42, scale: { start: 1.1, end: 0 }, tint: 0xff4a3a }))],
   // Mắt sói vàng trên mép thẻ, sao li ti bay lên
   sharp: (s) => {
@@ -56,7 +56,7 @@ const LOOK = {
     return [s.add.container(0, -74, [spin]).setScale(1, 0.42)];
   },
   freeze: (s) => {
-    const ice = s.add.image(0, 0, 'fx-iceblock').setDisplaySize(168, 196).setAlpha(0.8);
+    const ice = s.add.image(0, 0, 'fx-iceblock').setDisplaySize(166, 200).setAlpha(0.8);
     s.tweens.add({ targets: ice, scaleX: { from: ice.scaleX * 1.4, to: ice.scaleX }, scaleY: { from: ice.scaleY * 1.4, to: ice.scaleY }, duration: 200, ease: 'Back.out' });
     return [ice, sparks(s, { y: -60, speedY: { min: 20, max: 60 }, lifespan: 1200, frequency: 110, scale: { start: 0.7, end: 0 }, tint: 0xe8fbff })];
   },

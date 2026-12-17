@@ -23,6 +23,7 @@ export function makeStage(scene, { me, targets, unit, blow, waveView, id = unit.
   const props = [], clouds = [], timers = [], cam = lens(scene);
   const keep = (o) => { props.push(o); return o; };
   const black = keep(scene.add.rectangle(-60, TOP - 60, SIZE.w + 120, SIZE.h + 120, 0x020104).setOrigin(0).setDepth(1400));
+  scene.onStage?.(true);
   let order = [...targets];
   const k = {
     scene, me, id, t, targets, blow, waveView, cam, evo: unit.evo, keep,
@@ -93,7 +94,7 @@ export function makeStage(scene, { me, targets, unit, blow, waveView, id = unit.
       await Promise.all(targets.map((v) => v.dead || tween(scene, { targets: v.root, alpha: 0, duration: 140 })));
       for (const v of targets) { v.onStage?.(false); v.root.setPosition(v.home.x, v.home.y).setScale(1).setAngle(0).setDepth(v.home.y); v.card.setPosition(0, 0).setAngle(0).setScale(1); if (!v.dead) v.root.setAlpha(1); }
       for (const o of props) scene.tweens.killTweensOf(o);
-      props.sort((a) => (a === black ? 1 : 0));
+      props.sort((a) => (a === black ? 1 : 0)); scene.onStage?.(false);
       await fadeOut(scene, props, 320);
       scene.time.delayedCall(1600, () => clouds.forEach((p) => p.destroy()));
     },

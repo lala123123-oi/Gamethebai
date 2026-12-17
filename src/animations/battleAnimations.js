@@ -34,11 +34,11 @@ function damageText(scene, view, text, color, size, crit, crowd, nth = 0) {
   scene.tweens.add({ targets: t, alpha: 0, duration: 300, delay: 760, onComplete: () => t.destroy() });
 }
 
-// Bảng đếm liên kích cho chiêu đánh nhiều nhát: nằm sát dưới thanh trên, bên phải, không che thẻ nào
-function comboBoard(scene, total, boss) {
+// Bảng đếm liên kích cho chiêu đánh nhiều nhát: bên phải, sát dưới thanh trên khi đang lên sân khấu, còn lại thì ở khe giữa hai đội
+function comboBoard(scene, total, staged) {
   if (total < 3) return { add() {}, close() {} };
   const n = scene.add.text(0, 0, '', FONT.title(34, '#ffe08a')).setOrigin(1, 0.5), sum = scene.add.text(0, 2, '', FONT.text(28, '#ffffff', true)).setOrigin(1, 0.5), plate = scene.add.graphics();
-  const inner = scene.add.container(0, 0, [plate, n, sum]), box = scene.add.container(0, 0, [inner]).setDepth(2450).setAlpha(0), cam = scene.cameras.main, at = { x: SIZE.w - 14, y: (boss ? 214 : 122) + HEAD };
+  const inner = scene.add.container(0, 0, [plate, n, sum]), box = scene.add.container(0, 0, [inner]).setDepth(2450).setAlpha(0), cam = scene.cameras.main, at = { x: SIZE.w - 14, y: staged ? 122 + HEAD : 608 };
   // Ống kính phóng to hay rung thì bảng vẫn đứng yên một chỗ trên màn hình
   const pin = () => { const z = cam.zoom, mx = cam.scrollX + SIZE.w / 2, my = cam.scrollY + SIZE.h / 2; box.setPosition(mx + (at.x - SIZE.w / 2) / z, my + (at.y - TOP - SIZE.h / 2) / z).setScale(1 / z); };
   pin(); scene.events.on('prerender', pin); box.once('destroy', () => scene.events.off('prerender', pin));
@@ -117,7 +117,7 @@ function finish(scene, views, v, theme) {
 // Hiện kết quả từng hiệu ứng lên mục tiêu. theme: màu của tướng ra đòn; big: đang là tuyệt kỹ
 async function showResults(scene, views, results, gap, { perHit, perWave, me, theme, big, id } = {}) {
   let n = 0, wave = -1;
-  const blows = results.filter((r) => r.kind === 'damage'), foes = new Set(blows.map((r) => r.uid)).size, crowd = foes > 2 && blows.length === foes, board = comboBoard(scene, blows.length, [...views.values()].some((x) => x.isBoss)), end = blows.at(-1);
+  const blows = results.filter((r) => r.kind === 'damage'), foes = new Set(blows.map((r) => r.uid)).size, crowd = foes > 2 && blows.length === foes, board = comboBoard(scene, blows.length, views.get(blows[0]?.uid)?.staged), end = blows.at(-1);
   for (const r of results) {
     const v = views.get(r.uid);
     if (perWave && r.kind === 'damage') {
