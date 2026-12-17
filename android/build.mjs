@@ -25,11 +25,11 @@ if (!fs.existsSync(key)) {
   run(path.join(jdk, 'keytool'), '-genkeypair', '-keystore', key, '-storepass:file', pass, '-alias', 'tanlua', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '20000', '-dname', 'CN=Tan Lua');
 }
 
-const code = String(Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 60000)); // số bản tăng dần theo phút
+const { code } = await import('./capnhat.mjs'); // app và bản cập nhật cùng số bản, nên người vừa cài không phải tải lại
 const at = (f) => path.join(out, f);
 run(path.join(tools, 'aapt2.exe'), 'compile', '--dir', 'res', '-o', at('res.zip'));
 run(path.join(tools, 'aapt2.exe'), 'link', '-I', jar, '--manifest', 'AndroidManifest.xml', '-A', at('assets'), '--min-sdk-version', '26', '--target-sdk-version', '34', '--version-code', code, '--version-name', `1.${code}`, '-o', at('raw.apk'), at('res.zip'));
-run(path.join(jdk, 'javac'), '-nowarn', '-Xlint:-options', '-encoding', 'utf-8', '-source', '8', '-target', '8', '-bootclasspath', jar, '-d', at('classes'), 'java/vn/tanlua/MainActivity.java');
+run(path.join(jdk, 'javac'), '-nowarn', '-Xlint:-options', '-encoding', 'utf-8', '-source', '8', '-target', '8', '-bootclasspath', jar, '-d', at('classes'), 'java/vn/tanlua/MainActivity.java', 'java/vn/tanlua/Updater.java');
 const classes = fs.readdirSync(at('classes/vn/tanlua')).map((f) => at(`classes/vn/tanlua/${f}`));
 java('d8.jar', 'com.android.tools.r8.D8', '--release', '--lib', jar, '--min-api', '26', '--output', out, ...classes);
 run(path.join(jdk, 'jar'), 'uf', at('raw.apk'), '-C', out, 'classes.dex');

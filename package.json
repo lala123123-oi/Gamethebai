@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5180 --strictPort",
     "build": "vite build",
+    "capnhat": "vite build && node android/capnhat.mjs",
     "apk": "vite build && node android/build.mjs",
     "test": "node tools/test-combat.js"
   },
