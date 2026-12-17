@@ -5,6 +5,7 @@ import { EVOLUTION } from '../champions/evolution.js';
 import { ultimateOf } from '../champions/awakened.js';
 import { SECTS, sectOf } from '../champions/sects.js';
 import { RELICS } from '../champions/relics.js';
+import { DUO_FROM, DUO_REST, duoOf } from '../champions/duos.js';
 
 // Chỉ số phụ do trang bị mang lại, ý nghĩa từng mục ở progress/items.js. relic: đang cầm thần binh
 const NO_GEAR = { crit: 0, critPower: 0, reflect: 0, lifesteal: 0, taken: 1, energy: 0, turnEnergy: 0, execute: null, relic: false };
@@ -20,11 +21,12 @@ export class CombatEngine {
     this.round = 0;
     this.queue = [];
     this.winner = null;
+    this.duoNext = {}; // cặp nào, hiệp mấy thì hợp kích lại được
     this.fallen = 0; // số người đã gục mà nội tại 'death' đã tính
     const build = (side) => (slot) => {
       const base = findChampion(slot.id), k = slot.scale ?? 1, s = base.stats, gear = { ...NO_GEAR, ...slot.gear }, relic = gear.relic ? RELICS[slot.id] : null;
       const champ = { ...base, passive: { ...base.passive, ...relic?.passive }, ultimate: ultimateOf(base, slot.evo), stats: slot.stats ?? { ...s, hp: Math.round(s.hp * k), atk: Math.round(s.atk * k), mag: Math.round(s.mag * k) } };
-      return { uid: `${side}-${slot.row}-${slot.lane}`, side, row: slot.row, lane: slot.lane, champ, sect: sectOf(base) ?? { trait: base.trait ?? {} }, gear, relic, evo: slot.evo ?? 0, shield: 0,
+      return { uid: `${side}-${slot.row}-${slot.lane}`, side, row: slot.row, lane: slot.lane, champ, sect: sectOf(base) ?? { trait: base.trait ?? {} }, gear, relic, evo: slot.evo ?? 0, solo: slot.solo, shield: 0,
         hp: champ.stats.hp, energy: Math.min(RULES.maxEnergy, RULES.startEnergy + EVOLUTION[slot.evo ?? 0].energy + gear.energy), cooldown: 1, status: {}, alive: true };
     };
     this.units = [...allies.map(build('ally')), ...enemies.map(build('enemy'))];
@@ -212,8 +214,8 @@ export class CombatEngine {
     if (k === 1 || (fx.kind !== 'damage' && fx.kind !== 'heal')) return fx;
     return { ...fx, power: fx.power * k, ...(fx.ratio && { ratio: fx.ratio * k }), ...(fx.final?.power && { final: { ...fx.final, power: fx.final.power * k } }) };
   }
-  runSkill(u, skill) {
-    const results = [], k = skill === u.champ.basic ? 1 : EVOLUTION[u.evo].skill, effects = skill.effects.map((fx) => this.boosted(fx, k));
+  runSkill(u, skill, k = skill === u.champ.basic ? 1 : EVOLUTION[u.evo].skill) {
+    const results = [], effects = skill.effects.map((fx) => this.boosted(fx, k));
     // repeat: đánh nhiều nhát, mỗi nhát chọn lại mục tiêu. fx.target: hiệu ứng phụ nhắm chỗ khác, chạy một lần.
     const n = skill.repeat ?? 1;
     for (let i = 0, from = 0; i < n && u.alive; i++, from = results.length) {
@@ -319,15 +321,27 @@ export class CombatEngine {
     return this.checkEnd(events);
   }
 
+  // Hợp kích: cặp có duyên cùng đứng trên sân, bạn không mất lượt, và cặp đã nghỉ đủ. Trả về người bạn và chiêu chung
+  duo(u) {
+    const d = !u.solo && duoOf(u.champ.id), mate = d && this.team(u.side).find((m) => m !== u && d.pair.includes(m.champ.id));
+    return mate && !this.has(mate, 'skip') && this.round >= (this.duoNext[`${u.side}.${d.id}`] ?? DUO_FROM) ? { mate, d } : null;
+  }
+  // Công của cả hai cộng lại, mỗi người mạnh thêm theo bậc tiến hóa của mình; loại đòn theo người tung chiêu
+  joint(u, { mate, d }) {
+    const type = u.champ.stats.mag > u.champ.stats.atk ? 'magic' : 'phys', best = (x, heal) => (heal ? x.champ.stats.mag : Math.max(x.champ.stats.atk, x.champ.stats.mag)) * EVOLUTION[x.evo].skill;
+    return { ...d, effects: d.effects.map((fx) => { if (!fx.power) return fx; const heal = fx.kind === 'heal', own = heal ? u.champ.stats.mag : Math.max(u.champ.stats.atk, u.champ.stats.mag); return { ...fx, type, power: (fx.power * (best(u, heal) + best(mate, heal))) / own }; }) };
+  }
+
   act(u) {
     const { basic, active, ultimate } = u.champ;
-    let kind = 'basic', skill = basic;
+    let kind = 'basic', skill = basic, pair = null;
     if (this.has(u, 'basicOnly')) { /* bị trói: giữ nguyên đòn thường */ }
     else if (u.energy >= RULES.maxEnergy) { kind = 'ultimate'; skill = ultimate; u.energy = 0; }
+    else if ((pair = this.duo(u))) { kind = 'duo'; skill = this.joint(u, pair); this.duoNext[`${u.side}.${pair.d.id}`] = this.round + DUO_REST; }
     else if (u.cooldown === 0) { kind = 'active'; skill = active; u.cooldown = active.cooldown; }
-    const results = this.runSkill(u, skill);
-    if (kind !== 'ultimate') this.gainEnergy(u, RULES[`${kind}Energy`]);
-    const events = [{ t: 'skill', uid: u.uid, kind, name: skill.name, results, snap: this.snapshot(u) }];
+    const results = this.runSkill(u, skill, pair ? 1 : undefined);
+    if (kind !== 'ultimate') this.gainEnergy(u, RULES[kind === 'active' ? 'activeEnergy' : 'basicEnergy']);
+    const events = [{ t: 'skill', uid: u.uid, kind, name: skill.name, ...(pair && { duo: pair.d.id, mate: pair.mate.uid }), results, snap: this.snapshot(u) }];
     const hit = results.filter((r) => r.kind === 'damage').map((r) => this.unit(r.uid));
     if (kind === 'basic' && u.sect.trait.weaken) for (const x of hit) if (x.alive) this.addStatus(u, x, 'weaken', u.sect.trait.weaken, results);
     if (kind === 'basic') events.push(...this.passive(u, 'basicHit', hit.filter((x) => x.alive)));

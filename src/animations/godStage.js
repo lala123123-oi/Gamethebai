@@ -18,8 +18,9 @@ const SCENES = [null, GODS, TIER2, TIER3];
 export const MID = { x: SIZE.w / 2, y: 558 };
 const CARD = 1460;
 
-function makeStage(scene, { me, targets, unit, blow, waveView }) {
-  const id = unit.champ.id, t = THEMES[id], props = [], clouds = [], timers = [], cam = lens(scene);
+// id, t: tên bộ tiếng và bảng màu; chiêu hợp kích dùng của riêng cặp thay vì của tướng
+export function makeStage(scene, { me, targets, unit, blow, waveView, id = unit.champ.id, t = THEMES[id] }) {
+  const props = [], clouds = [], timers = [], cam = lens(scene);
   const keep = (o) => { props.push(o); return o; };
   const black = keep(scene.add.rectangle(-60, TOP - 60, SIZE.w + 120, SIZE.h + 120, 0x020104).setOrigin(0).setDepth(1400));
   let order = [...targets];
@@ -44,9 +45,10 @@ function makeStage(scene, { me, targets, unit, blow, waveView }) {
       return o;
     },
     // Tướng đứng trong cảnh, (x, y) là chỗ chân đứng, h: chiều cao
-    hero(x, y, h, depth = 1430, wings = true) {
-      const im = keep(scene.add.image(x, y, skinKey(scene, 'sprite', id, unit.evo)).setOrigin(0.5, 0.985).setDisplaySize(h * 0.75, h).setDepth(depth));
-      if (wings) { const w = wingImage(scene, x, y - h * 0.63, h / 800, id, unit.evo); if (w) im.wings = keep(w.setDepth(depth - 0.5)); }
+    hero: (x, y, h, depth, wings) => k.cast(unit.champ.id, unit.evo, x, y, h, depth, wings),
+    cast(who, evo, x, y, h, depth = 1430, wings = true) {
+      const im = keep(scene.add.image(x, y, skinKey(scene, 'sprite', who, evo)).setOrigin(0.5, 0.985).setDisplaySize(h * 0.75, h).setDepth(depth));
+      if (wings) { const w = wingImage(scene, x, y - h * 0.63, h / 800, who, evo); if (w) im.wings = keep(w.setDepth(depth - 0.5)); }
       return im;
     },
     weather(key, cfg, depth = 1440) { const p = scene.add.particles(0, 0, key, { x: { min: -40, max: SIZE.w + 40 }, y: TOP - 40, lifespan: 1600, frequency: 40, ...cfg }).setDepth(depth); clouds.push(p); return p; },
@@ -143,12 +145,12 @@ async function unveil(scene, unit, name) {
 }
 
 // Tên chiêu hiện cả cụm: từ nhỏ phóng tới, y là giữa dòng
-function title(scene, add, name, y, size, color, glowColor) {
+export function title(scene, add, name, y, size, color, glowColor) {
   const o = add(scene.add.text(MID.x, y, name, FONT.title(size, color)).setOrigin(0.5).setShadow(0, 0, glowColor, 30, true, true), 8), full = Math.min(1, 630 / o.width);
   o.setScale(full * 3).setAlpha(0);
   return tween(scene, { targets: o, scale: full, alpha: 1, duration: 170, ease: 'Expo.in' }).then(() => { scene.cameras.main.shake(180, 0.014); burst(scene, o, [0xffffff], 26, 1.4); lens(scene).shock(o, 0.6, 500, 600); });
 }
-const cssOf = (n) => `#${n.toString(16).padStart(6, '0')}`;
+export const cssOf = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 // Bậc 2: ba mảnh tranh xé dọc lao vào từ trên dưới, ghép lại thành tướng giữa sấm tím
 async function unveilSlabs(scene, unit, name) {

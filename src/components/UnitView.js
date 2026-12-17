@@ -20,6 +20,7 @@ export class UnitView {
     const x = LANE_X[unit.lane], y = ROW_Y[unit.side][unit.row], mine = unit.side === 'ally';
     this.scene = scene;
     this.uid = unit.uid;
+    this.heroId = unit.champ.id; this.heroName = unit.champ.name;
     this.side = unit.side;
     this.home = { x, y };
     this.dir = mine ? -1 : 1; // hướng tiến: ta đánh lên, địch đánh xuống

@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { FONT, frame, FOOT, HEAD, SLACK } from '../config.js';
 import { championById } from '../champions/champions.js';
+import { duosIn, mateOf } from '../champions/duos.js';
 import { backdrop, button, notice, panel } from '../components/ui.js';
 import { card, emptySlot, tappable } from '../components/Card.js';
 import { navBar, playerBar } from '../components/hud.js';
@@ -29,7 +30,7 @@ export class FormationScene extends Phaser.Scene {
     this.add.text(360, 180 + A, 'Hàng trước đỡ đòn', FONT.text(20, '#d8b478', true)).setOrigin(0.5, 0);
     this.add.text(360, 402 + A, 'Hàng sau đánh từ xa', FONT.text(20, '#d8b478', true)).setOrigin(0.5, 0);
     panel(this, 16, 640 + B, 688, 410 + MORE, { alpha: 0.85 });
-    this.add.text(360, 1052 + B + MORE, 'Kéo thẻ để đổi vị trí. Kéo xuống dưới để cho nghỉ.', FONT.text(19, '#f0d8b0', true)).setOrigin(0.5, 0).setStroke('#0d0708', 4);
+    this.hint = this.add.text(360, 1052 + B + MORE, 'Kéo thẻ để đổi vị trí. Kéo xuống dưới để cho nghỉ.', FONT.text(19, '#f0d8b0', true)).setOrigin(0.5, 0).setStroke('#0d0708', 4);
     this.input.dragDistanceThreshold = 12;
     this.board = this.add.container();
     this.selected = -1;
@@ -45,6 +46,12 @@ export class FormationScene extends Phaser.Scene {
     this.board.removeAll(true);
     this.target = this.add.graphics(); // khung sáng ở ô sắp thả vào
     this.board.add(this.target);
+    // Cặp hợp kích đủ hai người trong đội: nối bằng sợi dây sáng, tên chiêu hiện ở dòng dưới cùng
+    const pairs = duosIn(save.team), thread = this.add.graphics();
+    pairs.forEach(({ pair }, i) => { const [a, b] = pair.map((id) => slotAt(save.team.indexOf(id))); for (const [w, color, alpha] of [[20, 0xff8a1a, 0.35], [9, 0xffb04a, 1], [3, 0xffffff, 1]]) thread.lineStyle(w, color, alpha).lineBetween(a.x, a.y + i * 14 - 14, b.x, b.y + i * 14 - 14); });
+    this.board.add(thread);
+    this.hint.setText(pairs.length ? `Hợp kích: ${pairs.map((d) => d.name).join(', ')}` : 'Kéo thẻ để đổi vị trí. Kéo xuống dưới để cho nghỉ.').setColor(pairs.length ? '#ffc860' : '#f0d8b0');
+    this.hint.setScale(Math.min(1, 680 / this.hint.width));
     save.team.forEach((id, i) => {
       const { x, y } = slotAt(i);
       const box = id ? card(this, x, y, championById(id), 136, { sub: id === save.captain ? 'Dẫn đường' : '' }) : emptySlot(this, x, y, 136);
@@ -58,7 +65,7 @@ export class FormationScene extends Phaser.Scene {
     this.board.add(this.add.text(360, 650 + B, idle.length ? `Đang nghỉ: ${idle.length} tướng` : 'Mọi tướng đều đã ra trận', FONT.text(21, '#d8b478', true)).setOrigin(0.5, 0));
     if (pages > 1) this.board.add(button(this, 628, 666 + B, `${this.page + 1}/${pages}`, () => { this.page++; this.draw(); }, { w: 110, h: 40, size: 22 }));
     idle.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((id, i) => {
-      const box = card(this, 76 + (i % 6) * 113.6, 764 + B + Math.floor(i / 6) * 182, championById(id), 108, isAway(id) ? { tint: 0x6a6470 } : {});
+      const box = card(this, 76 + (i % 6) * 113.6, 764 + B + Math.floor(i / 6) * 182, championById(id), 108, isAway(id) ? { tint: 0x6a6470 } : { sub: save.team.includes(mateOf(id)) ? 'Hợp kích' : '' });
       this.board.add(tappable(box, () => this.tapHero(id)));
       if (isAway(id)) box.add(this.add.text(0, -14, 'Ủy thác', FONT.text(24, '#ffd98a', true)).setOrigin(0.5).setStroke('#0d0708', 7).setAngle(-14)); // đang đi, chưa về
       else this.draggable(box, id);

@@ -213,7 +213,8 @@ export function sell(item) {
 // team: ô 0-2 là hàng trước, 3-5 là hàng sau
 const slotInfo = (i) => ({ row: i < 3 ? 'front' : 'back', lane: i % 3 });
 export const allySlots = () => save.team.map((id, i) => id && { id, ...slotInfo(i), stats: statsOf(id), gear: gearOf(id), evo: evoOf(id) }).filter(Boolean);
-export const enemySlots = (index) => { const { enemies, scale, evo: all = 0 } = STAGES[index]; return enemies.map(([id, row, lane, evo = all]) => ({ id, row, lane, evo, scale: scale * EVOLUTION[evo].stats })); };
+// solo: địch trước ải 13 chưa biết hợp kích
+export const enemySlots = (index) => { const { enemies, scale, evo: all = 0 } = STAGES[index]; return enemies.map(([id, row, lane, evo = all]) => ({ id, row, lane, evo, solo: index < 12, scale: scale * EVOLUTION[evo].stats })); };
 export const enemyPower = (index) => enemySlots(index).reduce((sum, { id, scale: k }) => {
   const s = championById(id).stats;
   return sum + powerOf({ ...s, hp: s.hp * k, atk: s.atk * k, mag: s.mag * k });

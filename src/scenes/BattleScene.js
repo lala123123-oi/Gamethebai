@@ -13,7 +13,7 @@ import { itemName, ITEMS, RARITY } from '../progress/items.js';
 import { BossView, queueBoss } from '../components/BossView.js';
 import { CHAIN, shout } from '../components/banner.js';
 import { itemBox } from '../components/heroPicker.js';
-import { queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
+import { queueDuos, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
 import { UnitView } from '../components/UnitView.js';
 import { card } from '../components/Card.js';
 import { backdrop, button, embers, notice, panel, portrait, soundButton } from '../components/ui.js';
@@ -38,6 +38,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.mode === 'boss') queueBoss(this);
     queueUltimate(this, ...allySlots().map((x) => x.id), ...all.map((x) => x.id));
     for (const { id, evo } of [...allySlots(), ...foes]) queueGod(this, id, evo);
+    queueDuos(this, allySlots().map((x) => x.id)); queueDuos(this, all.map((x) => x.id));
     if (foes.length || this.load.list.size) this.add.text(360, 640, 'Đang vào trận', FONT.title(40)).setOrigin(0.5);
     for (const { id, evo } of foes) queueSkin(this, id, evo);
   }
@@ -132,7 +133,7 @@ export class BattleScene extends Phaser.Scene {
       case 'round': this.roundText.setText(`Hiệp ${ev.n}${this.mode === 'boss' ? `/${BOSS_ROUNDS}` : ''}`); break;
       case 'turn': this.drawOrder(ev.uid); break;
       case 'passive': this.log(`${name} [${ev.name}]: ${this.describe(ev.results)}`); await playPassive(this, this.views, ev); break;
-      case 'skill': this.log(`${name} dùng ${ev.name}: ${this.describe(ev.results)}`); await playSkill(this, this.views, unit, ev); break;
+      case 'skill': this.log(`${name}${ev.mate ? ` và ${this.engine.unit(ev.mate).champ.name}` : ''} dùng ${ev.name}: ${this.describe(ev.results)}`); await playSkill(this, this.views, unit, ev); break;
       case 'dot': this.log(`${name} bị ${STATUS[ev.id].name}, mất ${ev.amount} máu`); await playDot(this, this.views, ev); break;
       case 'skip': this.log(`${name} mất lượt`); play('stun'); floatText(this, this.views.get(ev.uid), 'Mất lượt', STATUS.stun.color, 26); await wait(this, 450); break;
       case 'state': this.views.get(ev.snap.uid).apply(ev.snap); break;

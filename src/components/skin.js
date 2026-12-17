@@ -1,9 +1,10 @@
 // Hình của tướng theo bậc tiến hóa. Chỉ nạp bậc đang cần, vì mỗi bậc là ba ảnh lớn: người, chân dung, đôi cánh.
 import { spriteSvg, portraitSvg, shoulder } from '../assets/heroArt.js';
 import { EVO_ART, wingsSvg } from '../assets/evoArt.js';
-import { ALL_GOD, bigSvg, godKeys } from '../assets/godArt.js';
+import { ALL_GOD, DUO_KEYS, bigSvg, godKeys } from '../assets/godArt.js';
 import { artUrl } from '../assets/artFiles.js';
 import { championById, ROLES } from '../champions/champions.js';
+import { duosIn } from '../champions/duos.js';
 import { EVOLUTION } from '../champions/evolution.js';
 import { THEMES } from '../animations/spectacle.js';
 import { evoOf, save } from '../progress/save.js';
@@ -52,12 +53,13 @@ export function queueSkin(scene, id, evo) {
   scene.load.image(keyOf('wings', id, evo), uri(wingsSvg(id, evo)));
 }
 // Vật khổng lồ trong tuyệt kỹ của tướng đã tiến hóa: chỉ nạp khi sắp vào trận hay xem chiêu
-export function queueGod(scene, id, evo) {
-  if (evo) for (const key of godKeys(id, evo)) if (!scene.textures.exists(`fx-${key}`)) scene.load.image(`fx-${key}`, uri(bigSvg(key)));
-}
+const queueBig = (scene, keys) => { for (const key of keys) if (!scene.textures.exists(`fx-${key}`)) scene.load.image(`fx-${key}`, uri(bigSvg(key))); };
+export function queueGod(scene, id, evo) { if (evo) queueBig(scene, godKeys(id, evo)); }
+// Chiêu hợp kích của những cặp đủ hai người trong danh sách
+export const queueDuos = (scene, ids) => duosIn(ids).forEach((d) => queueBig(scene, DUO_KEYS[d.id] ?? []));
 // Bỏ những bậc chỉ xem thử, để đỡ tốn bộ nhớ. Gọi trong init(), lúc chưa có hình nào trên màn. keep: những tướng sắp hiện
 export function trimSkins(scene, ...keep) {
-  const need = new Set([...keep, ...save.team].filter(Boolean).flatMap((id) => [1, 2, 3].flatMap((evo) => godKeys(id, evo))));
+  const need = new Set([...[...keep, ...save.team].filter(Boolean).flatMap((id) => [1, 2, 3].flatMap((evo) => godKeys(id, evo))), ...[keep, save.team].flatMap(duosIn).flatMap((d) => DUO_KEYS[d.id] ?? [])]);
   for (const key of ALL_GOD) if (!need.has(key) && scene.textures.exists(`fx-${key}`)) scene.textures.remove(`fx-${key}`);
   for (const key of scene.textures.getTextureKeys()) {
     const [, id, evo] = key.match(/^(?:sprite|portrait|wings)-(\w+)\+(\d)$/) ?? [];

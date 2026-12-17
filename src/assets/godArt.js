@@ -171,5 +171,7 @@ export const TIER_KEYS = {
   bachhoa: [['seal-gear2'], ['forge']], daminh: [['mablade3'], []], hoalinh: [['phfeather3'], ['phfeather3']], xichhuyet: [[], ['bigblade3']], voanh: [['spider3'], ['skulltop', 'skulljaw']],
   diettuyet: [[], ['galaxy', 'frostblade3', 'icelotus2']], phanthien: [['hellblade2'], ['galaxy', 'planet', 'demongod2']],
 };
+// Hình khổng lồ của chiêu hợp kích, ứng với animations/duoShow.js
+export const DUO_KEYS = { chungco: ['greatbell'], phuongma: ['demongod2'], langnguyet: ['fullmoon'], machoa: ['dragonhead', 'dragonscale'], huyetluyen: ['bigblade3'] };
 export const godKeys = (id, evo) => (evo < 2 ? GOD_KEYS[id] : TIER_KEYS[id][evo - 2]);
-export const ALL_GOD = [...new Set([...Object.values(GOD_KEYS), ...Object.values(TIER_KEYS).flat()].flat())];
+export const ALL_GOD = [...new Set([...Object.values(GOD_KEYS), ...Object.values(TIER_KEYS).flat(), ...Object.values(DUO_KEYS)].flat())];
