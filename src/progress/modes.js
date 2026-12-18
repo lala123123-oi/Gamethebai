@@ -1,5 +1,8 @@
-// Luật ba lối chơi ngoài ải: Săn Boss, Đấu Trường, Ủy Thác. Không biết gì về Phaser.
+// Luật các lối chơi ngoài ải: Săn Boss, Đấu Trường, Ủy Thác, sự kiện Ma Giáo Xâm Lấn. Không biết gì về Phaser.
 import { BOSS } from '../champions/boss.js';
+import { DEMON } from '../champions/demon.js';
+import { EVOLUTION } from '../champions/evolution.js';
+import { DIVINE } from './items.js';
 import { CHAMPIONS, championById } from '../champions/champions.js';
 import { SECTS } from '../champions/sects.js';
 import { STAGES, rewardOf } from './stages.js';
@@ -137,4 +140,63 @@ export function recallErrand(i) { save.errands[i] = null; store(); }
 export function clockText(ms) {
   const s = Math.ceil(ms / 1000), p = (n) => String(n).padStart(2, '0');
   return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+}
+
+/* ---------- Ma Giáo Xâm Lấn: sự kiện cuối tuần ---------- */
+// Mở Thứ Bảy và Chủ Nhật theo giờ máy. Giáo Chủ thân hộ mười tầng ma công, máu cộng dồn qua mọi trận trong đợt:
+// phá được tầng nào là nhận quà tầng đó. Mỗi ngày ba lượt tính sát thương; hết lượt hoặc ngoài đợt thì vẫn đánh thử được.
+export const INVADE_TRIES = 3, INVADE_ROUNDS = 10, LAYERS = 10;
+const LAYER0 = 2200, GROWTH = 1.32; // máu tầng đầu (nhân với sức đợt) và mỗi tầng sau dày hơn bao nhiêu
+const dayStart = (d, add = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
+// Đợt gần nhất: đang mở thì là đợt này, chưa mở thì là đợt sắp tới. id: ngày Thứ Bảy của đợt
+export function invadeWindow(now = Date.now()) {
+  const d = new Date(now), dow = d.getDay(), open = dow === 6 || dow === 0, sat = dayStart(d, dow === 6 ? 0 : dow === 0 ? -1 : 6 - dow);
+  return { open, id: today(+sat), start: +sat, end: +dayStart(sat, 2) };
+}
+// Sức của đợt: chốt lúc mở đợt theo ải xa nhất đã tới, để Giáo Chủ ngang tầm người chơi
+const forceNow = () => { const s = STAGES[Math.min(save.best, STAGES.length - 1)]; return Number((s.scale * EVOLUTION[s.evo ?? 0].stats).toFixed(3)); };
+export function invadeState(now = Date.now()) {
+  const w = invadeWindow(now), s = save.invade;
+  if (w.open && s.id !== w.id) Object.assign(s, { id: w.id, force: forceNow(), dealt: 0, claimed: 0, day: '', left: 0, top: 0 });
+  if (w.open && s.day !== today(now)) Object.assign(s, { day: today(now), left: INVADE_TRIES });
+  if (!w.open && s.id !== w.id) s.force = forceNow(); // ngoài đợt: đánh thử theo sức hiện tại
+  return { ...w, ...s, left: w.open && s.id === w.id ? s.left : 0 };
+}
+export const layerHp = (force, i) => Math.round(LAYER0 * force * GROWTH ** i);
+// Mốc máu: tổng máu của n tầng đầu
+export const layerMark = (force, n) => Array.from({ length: n }, (_, i) => layerHp(force, i)).reduce((a, b) => a + b, 0);
+export const layersBroken = (force, dealt) => { let n = 0; while (n < LAYERS && dealt >= layerMark(force, n + 1)) n++; return n; };
+// Quà từng tầng: vàng và kinh nghiệm tăng dần; tầng 3, 6, 9 thêm đồ Cổ, tầng 10 thêm đồ Thần
+export function layerPrize(force, i) {
+  const k = force ** 0.85 * (1 + i * 0.4);
+  return { gold: Math.round(300 * k), xp: Math.round(240 * k), rarity: i === LAYERS - 1 ? DIVINE : i % 3 === 2 ? 2 : null };
+}
+export function invadeSlots(st = invadeState()) {
+  const k = st.force, s = DEMON.stats, full = layerMark(k, LAYERS), dealt = st.open && st.id === save.invade.id && st.dealt < full ? st.dealt : 0, hp = full - dealt;
+  return [{ id: DEMON.id, row: 'front', lane: 1, stats: { ...s, hp, atk: Math.round(s.atk * k), mag: Math.round(s.mag * k) } }];
+}
+// Gọi lúc vào trận. Trả về: trận này có tính không
+export function enterInvade(now = Date.now()) {
+  const st = invadeState(now), paid = st.open && st.left > 0 && st.dealt < layerMark(st.force, LAYERS);
+  if (paid) save.invade.left--;
+  store();
+  return paid;
+}
+export function finishInvade(damage, paid, rng = Math.random) {
+  const s = save.invade, before = layersBroken(s.force, s.dealt), got = { gold: 0, xp: 0, levels: 0, loot: [], layers: [], record: false, paid };
+  if (paid) {
+    s.dealt += damage;
+    got.record = damage > s.top; s.top = Math.max(s.top, damage);
+    const base = layerPrize(s.force, 0); // công đánh: mỗi trận có chút quà theo sát thương, tối đa bằng quà tầng đầu
+    got.gold = Math.round(Math.min(1, damage / layerHp(s.force, 0)) * base.gold * 0.3); got.xp = Math.round(Math.min(1, damage / layerHp(s.force, 0)) * base.xp * 0.3);
+    for (let i = before; i < layersBroken(s.force, s.dealt); i++) {
+      const p = layerPrize(s.force, i);
+      got.layers.push(i + 1); got.gold += p.gold; got.xp += p.xp;
+      if (p.rarity !== null) got.loot.push(loot(Math.min(save.best, STAGES.length - 1), rng, p.rarity));
+    }
+    s.claimed = layersBroken(s.force, s.dealt);
+    got.levels = earn(got);
+  }
+  store();
+  return got;
 }

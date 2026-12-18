@@ -16,6 +16,7 @@ import { SectScene } from './scenes/SectScene.js';
 import { PreviewScene } from './scenes/PreviewScene.js';
 import { BattleScene } from './scenes/BattleScene.js';
 import { BossScene } from './scenes/BossScene.js';
+import { InvadeScene } from './scenes/InvadeScene.js';
 import { ArenaScene } from './scenes/ArenaScene.js';
 import { ErrandScene } from './scenes/ErrandScene.js';
 
@@ -35,6 +36,6 @@ const game = new Phaser.Game({
   backgroundColor: '#0d0708',
   loader: { imageLoadType: 'HTMLImageElement', maxParallelDownloads: 200 }, // hình là data URI, nạp bằng thẻ ảnh để chạy được cả khi mở file trực tiếp
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, StartScene, HomeScene, FormationScene, TrainScene, EvolveScene, GearScene, CollectionScene, SectScene, PreviewScene, BattleScene, BossScene, ArenaScene, ErrandScene],
+  scene: [BootScene, StartScene, HomeScene, FormationScene, TrainScene, EvolveScene, GearScene, CollectionScene, SectScene, PreviewScene, BattleScene, BossScene, ArenaScene, ErrandScene, InvadeScene],
 });
 if (import.meta.env.DEV) window.game = game; // tiện kiểm tra khi phát triển

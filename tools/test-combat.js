@@ -446,6 +446,26 @@ import { isAway } from '../src/progress/save.js';
 }
 console.log('Boss, Đấu Trường, Ủy Thác OK.');
 
+// Ma Giáo Xâm Lấn: chỉ mở Thứ Bảy, Chủ Nhật; ba lượt mỗi ngày; sát thương cộng dồn, phá tầng nào nhận quà tầng đó
+{
+  const sat = +new Date(2026, 11, 19, 10), mon = +new Date(2026, 11, 21, 10), sun = +new Date(2026, 11, 20, 9);
+  assert.equal(MODES.invadeWindow(mon).open, false); assert.equal(MODES.invadeWindow(sat).open, true);
+  assert.equal(MODES.invadeWindow(sat).id, MODES.invadeWindow(sun).id);
+  save.invade = { id: '', force: 1, dealt: 0, claimed: 0, day: '', left: 0, top: 0 };
+  const st = MODES.invadeState(sat); assert.equal(st.left, MODES.INVADE_TRIES); assert.ok(st.force > 0);
+  for (let i = 1; i <= MODES.LAYERS; i++) assert.ok(MODES.layerMark(st.force, i) > MODES.layerMark(st.force, i - 1));
+  assert.equal(MODES.layersBroken(st.force, MODES.layerMark(st.force, 3)), 3);
+  const g0 = save.gold, p = MODES.enterInvade(sat); assert.equal(p, true); assert.equal(save.invade.left, MODES.INVADE_TRIES - 1);
+  const got = MODES.finishInvade(MODES.layerMark(st.force, 2) + 1, p, () => 0.5);
+  assert.deepEqual(got.layers, [1, 2]); assert.ok(save.gold > g0); assert.equal(save.invade.claimed, 2);
+  const again = MODES.finishInvade(10, false); assert.equal(again.gold, 0); assert.equal(save.invade.claimed, 2);
+  MODES.enterInvade(sat); MODES.enterInvade(sat); assert.equal(MODES.enterInvade(sat), false); // hết lượt
+  assert.equal(MODES.invadeState(sun).left, MODES.INVADE_TRIES); // sang ngày mới có lượt
+  const slots = MODES.invadeSlots(MODES.invadeState(sun)), e = new CombatEngine(['vanhac', 'thietson', 'daminh', 'thienco', 'hoalinh', 'tuhu'].map((id, i) => at(id, i < 3 ? 'front' : 'back', i % 3)), slots, fighterById, Math.random, { rounds: MODES.INVADE_ROUNDS });
+  e.start(); let n = 0; while (!e.winner && n++ < 500) e.nextTurn(); assert.ok(e.winner);
+}
+console.log('Ma Giáo Xâm Lấn OK.');
+
 // Mọi tiếng mà các cảnh tuyệt kỹ gọi tới đều phải có
 import fs from 'node:fs';
 import { SOUNDS } from '../src/audio/sound.js';
@@ -454,5 +474,5 @@ for (const f of ['godSkills', 'godTier2', 'godTier3']) {
   assert.equal(parts.length, CHAMPIONS.length, f);
   for (const part of parts) for (const [, args] of part.matchAll(/k\.play\(([^)]*)\)/g)) for (const [, name] of args.matchAll(/'(\w+)'/g)) assert.ok(SOUNDS[`${part.match(/^\w+/)[0]}.${name}`], `${f}: thiếu tiếng ${part.match(/^\w+/)[0]}.${name}`);
 }
-for (const f of ['components/BossView', 'animations/bossShow', 'components/banner']) for (const [, name] of fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/play\('([\w.]+)'\)/g)) assert.ok(SOUNDS[name], `${f}: thiếu tiếng ${name}`);
+for (const f of ['components/BossView', 'animations/bossShow', 'components/DemonView', 'animations/demonShow', 'components/banner']) for (const [, name] of fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/play\('([\w.]+)'\)/g)) assert.ok(SOUNDS[name], `${f}: thiếu tiếng ${name}`);
 console.log('Âm thanh OK.');

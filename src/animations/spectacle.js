@@ -28,6 +28,7 @@ export const THEMES = {
   diettuyet: { colors: [0x5ac8ff, 0xf0fbff, 0x8a9aff], seal: 'seal-icelotus', shape: 'icepetal', own: true, cut: -50 },
   phanthien: { colors: [0xe81a1a, 0xff8a2a, 0x7a2ae0], seal: 'seal-horn', shape: 'hellflame', own: true },
   cuuthu: { colors: [0xff5a1a, 0xffc060, 0xc81a08], seal: 'seal-blaze', shape: 'flame' }, // Boss
+  huyetma: { colors: [0xff1a3a, 0xffb0b8, 0x5a0418], seal: 'seal-fang', shape: 'shard' }, // Boss sự kiện
 };
 const FIELD = { x: SIZE.w / 2, y: 558 };
 const blend = (t) => (t.ink ? 'NORMAL' : 'ADD');

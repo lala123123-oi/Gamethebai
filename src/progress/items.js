@@ -68,6 +68,8 @@ export function setsOf(items) {
 }
 export const bonusOf = (items) => setsOf(items).flatMap(({ key, n }) => SETS[key].bonus.slice(0, n - 1));
 
+// Một món bộ ba ngẫu nhiên, độ hiếm cho sẵn (quà sự kiện)
+export const rareItem = (rarity, rng = Math.random) => ({ base: COMMON[Math.floor(rng() * COMMON.length)], rarity, plus: 0, by: null });
 // Ải càng xa càng dễ ra đồ hiếm. Đồ Thần chỉ có ở ba ải cuối; thần binh từ ải 13, rơi cho tướng chưa có (wanting)
 export function rollItem(stage, rng = Math.random, wanting = []) {
   if (stage >= 12 && wanting.length && rng() < 0.15) return makeRelic(wanting[Math.floor(rng() * wanting.length)]);

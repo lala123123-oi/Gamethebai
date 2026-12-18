@@ -1,5 +1,5 @@
 // Trận đấu: hỏi Combat Engine lượt kế tiếp, rồi nhờ battleAnimations diễn lại.
-// Mở bằng scene.start('Battle', {}) để đi ải, { mode: 'boss' } để săn Boss, { mode: 'arena', rival } để đấu trường.
+// Mở bằng scene.start('Battle', {}) để đi ải, { mode: 'boss' } để săn Boss, { mode: 'arena', rival } để đấu trường, { mode: 'invade' } để đánh Ma Giáo.
 import Phaser from 'phaser';
 import { COLOR, FONT, SIZE, frame, FOOT, HEAD, TOP } from '../config.js';
 import { CombatEngine } from '../combat/CombatEngine.js';
@@ -9,9 +9,10 @@ import { fusionsIn } from '../champions/fusions.js';
 import { STATUS } from '../effects/statusEffects.js';
 import { STAGES } from '../progress/stages.js';
 import { save, store, allySlots, enemySlots, finishStage } from '../progress/save.js';
-import { BOSS_ROUNDS, RANKS, bossHp, bossSlots, enterBoss, finishArena, finishBoss, rankAt, rivals } from '../progress/modes.js';
+import { BOSS_ROUNDS, INVADE_ROUNDS, LAYERS, RANKS, bossHp, bossSlots, enterBoss, enterInvade, finishArena, finishBoss, finishInvade, invadeSlots, invadeState, layerMark, layersBroken, rankAt, rivals } from '../progress/modes.js';
 import { itemName, ITEMS, RARITY } from '../progress/items.js';
 import { BossView, queueBoss } from '../components/BossView.js';
+import { DemonView, queueDemon } from '../components/DemonView.js';
 import { CHAIN, shout } from '../components/banner.js';
 import { itemBox } from '../components/heroPicker.js';
 import { queueDuos, queueFusions, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
@@ -32,12 +33,14 @@ export class BattleScene extends Phaser.Scene {
     this.sys.settings.data = {}; // lần sau vào trận mà không nói gì thì là đi ải
     this.stage = save.stage; this.mode = mode; this.over = this.sure = false; this.chain = { side: null, n: 0 }; this.counted = new Set();
     this.rival = mode === 'arena' ? rivals()[rival] : null;
-    this.foes = mode === 'boss' ? bossSlots(save.boss.level) : this.rival?.slots ?? enemySlots(this.stage);
+    if (mode === 'invade') { const st = invadeState(); this.foes = invadeSlots(st); this.raid = { force: st.force, before: layerMark(st.force, LAYERS) - this.foes[0].stats.hp }; }
+    else this.foes = mode === 'boss' ? bossSlots(save.boss.level) : this.rival?.slots ?? enemySlots(this.stage);
     trimSkins(this, ...this.foes.map((x) => x.id).filter(championById));
   }
   preload() {
     const all = this.foes.filter((x) => championById(x.id)), foes = all.filter((x) => x.evo);
     if (this.mode === 'boss') queueBoss(this);
+    if (this.mode === 'invade') queueDemon(this);
     queueUltimate(this, ...allySlots().map((x) => x.id), ...all.map((x) => x.id));
     for (const { id, evo } of [...allySlots(), ...foes]) queueGod(this, id, evo);
     queueDuos(this, allySlots().map((x) => x.id)); queueDuos(this, all.map((x) => x.id));
@@ -48,18 +51,20 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     music('battle');
-    const boss = this.mode === 'boss', title = boss ? 'Săn Boss' : this.rival ? `Đấu với ${this.rival.name}` : STAGES[this.stage].name;
+    const boss = this.mode === 'boss', demon = this.mode === 'invade', title = boss ? 'Săn Boss' : demon ? 'Ma Giáo Xâm Lấn' : this.rival ? `Đấu với ${this.rival.name}` : STAGES[this.stage].name;
     if (boss) { this.level = save.boss.level; this.paid = enterBoss(); }
-    backdrop(this, boss ? 'bg-boss' : 'bg-battle').setTint(boss ? 0xffffff : this.rival ? 0xc8d4ff : STAGES[this.stage].tint ?? 0xffffff);
+    if (demon) { this.paid = enterInvade(); this.layers = layersBroken(this.raid.force, this.raid.before); }
+    this.limit = boss ? BOSS_ROUNDS : demon ? INVADE_ROUNDS : 0; // số hiệp tối đa, 0: theo luật thường
+    backdrop(this, boss ? 'bg-boss' : 'bg-battle').setTint(boss ? 0xffffff : demon ? 0x8a3440 : this.rival ? 0xc8d4ff : STAGES[this.stage].tint ?? 0xffffff);
     embers(this, { x: 0, y: 1020 + FOOT, w: 720 }, 200);
-    this.engine = new CombatEngine(allySlots(), this.foes, fighterById, Math.random, boss ? { rounds: BOSS_ROUNDS } : {});
-    this.views = new Map(this.engine.units.map((u) => [u.uid, u.champ.boss ? new BossView(this, u, this.level) : new UnitView(this, u, this.mode === 'stage')]));
+    this.engine = new CombatEngine(allySlots(), this.foes, fighterById, Math.random, this.limit ? { rounds: this.limit } : {});
+    this.views = new Map(this.engine.units.map((u) => [u.uid, u.champ.id === 'huyetma' ? new DemonView(this, u, this.raid) : u.champ.boss ? new BossView(this, u, this.level) : new UnitView(this, u, this.mode === 'stage')]));
     this.heads = boss ? 9 : 0;
 
     this.add.rectangle(0, TOP, SIZE.w, 92 + HEAD - TOP, COLOR.ink, 0.88).setOrigin(0).setDepth(2400);
     if (FOOT) this.add.rectangle(0, 1176 + FOOT, SIZE.w, 104, COLOR.ink, 0.94).setOrigin(0).setDepth(2400); // máy dài: nền tối cho hàng nút
     this.add.text(20, 2 + HEAD, title, FONT.title(28)).setDepth(2500);
-    this.roundText = this.add.text(22, 50 + HEAD, boss ? `Hiệp 1/${BOSS_ROUNDS}` : 'Hiệp 1', FONT.text(22, '#d8b478', true)).setDepth(2500);
+    this.roundText = this.add.text(22, 50 + HEAD, this.limit ? `Hiệp 1/${this.limit}` : 'Hiệp 1', FONT.text(22, '#d8b478', true)).setDepth(2500);
     this.order = this.add.container(0, 46 + HEAD).setDepth(2500);
     this.frames = [panel(this, 12, 1116 + FOOT, 696, 60, { alpha: 0.92 }), panel(this, 12, 1022 + FOOT, 696, 154, { alpha: 0.92 })].map((p) => p.setDepth(2400));
     this.lines = [];
@@ -68,7 +73,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.speedButton = button(this, 130, 1228 + FOOT, '', () => { save.speed = (save.speed % 3) + 1; store(); this.applySpeed(); }, { w: 222, h: 72, size: 28 }).setDepth(2500);
     soundButton(this, 360, 1228 + FOOT, { w: 222, h: 72, size: 28 }).setDepth(2500);
-    this.leaveButton = button(this, 590, 1228 + FOOT, { stage: 'Rời Trận', boss: 'Thu Quân', arena: 'Nhận Thua' }[this.mode], () => this.leave(), { w: 222, h: 72, size: 28 }).setDepth(2500);
+    this.leaveButton = button(this, 590, 1228 + FOOT, { stage: 'Rời Trận', boss: 'Thu Quân', invade: 'Thu Quân', arena: 'Nhận Thua' }[this.mode], () => this.leave(), { w: 222, h: 72, size: 28 }).setDepth(2500);
     this.applySpeed(); lens(this);
     this.cameras.main.fadeIn(350, 13, 7, 8);
     this.run();
@@ -81,7 +86,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.sure) { this.engine.winner ??= 'enemy'; return this.showResult(this.engine.winner === 'ally'); }
     const { label } = this.leaveButton, old = label.text;
     this.sure = true; label.setText('Chắc Chưa?');
-    notice(this, this.mode === 'boss' ? 'Bấm lần nữa để thu quân, nhận quà theo sát thương.' : 'Bấm lần nữa để nhận thua.');
+    notice(this, this.limit ? 'Bấm lần nữa để thu quân, nhận quà theo sát thương.' : 'Bấm lần nữa để nhận thua.');
     this.time.delayedCall(2600 * this.speed, () => { this.sure = false; label.setText(old); });
   }
 
@@ -148,7 +153,7 @@ export class BattleScene extends Phaser.Scene {
     const unit = ev.uid && this.engine.unit(ev.uid);
     const name = unit && (unit.side === 'ally' || this.mode !== 'stage' ? unit.champ.name : `Bóng ${unit.champ.name}`);
     switch (ev.t) {
-      case 'round': this.roundText.setText(`Hiệp ${ev.n}${this.mode === 'boss' ? `/${BOSS_ROUNDS}` : ''}`); break;
+      case 'round': this.roundText.setText(`Hiệp ${ev.n}${this.limit ? `/${this.limit}` : ''}`); break;
       case 'turn': this.drawOrder(ev.uid); break;
       case 'fuse': this.log(`Hợp Thể! ${ev.name} giáng thế`); this.drawOrder(ev.uid); await this.fuse(ev); break;
       case 'passive': this.log(`${name} [${ev.name}]: ${this.describe(ev.results)}`); await playPassive(this, this.views, ev); break;
@@ -156,7 +161,7 @@ export class BattleScene extends Phaser.Scene {
       case 'dot': this.log(`${name} bị ${STATUS[ev.id].name}, mất ${ev.amount} máu`); await playDot(this, this.views, ev); break;
       case 'skip': this.log(`${name} mất lượt`); play('stun'); floatText(this, this.views.get(ev.uid), 'Mất lượt', STATUS.stun.color, 26); await wait(this, 450); break;
       case 'state': this.views.get(ev.snap.uid).apply(ev.snap); break;
-      case 'end': await wait(this, this.mode === 'boss' && ev.winner === 'ally' ? 900 : 500); this.showResult(ev.winner === 'ally'); break;
+      case 'end': await wait(this, this.limit && ev.winner === 'ally' ? 900 : 500); this.showResult(ev.winner === 'ally'); break;
     }
     if (ev.t !== 'end') await this.cheer(ev, unit);
   }
@@ -172,6 +177,13 @@ export class BattleScene extends Phaser.Scene {
   // Liên Sát: một bên hạ địch liên tiếp mà chưa mất ai. Trảm Thủ: Boss rụng thêm đầu
   async cheer(ev, unit) {
     if (this.over) return;
+    if (this.mode === 'invade') { // Phá Tầng: ma công vỡ thêm một tầng
+      const n = this.views.get(this.engine.units.find((u) => u.champ.boss).uid).broken;
+      if (n <= this.layers) return;
+      this.layers = n;
+      await wait(this, n < LAYERS ? 350 : 1500);
+      return shout(this, n < LAYERS ? 'Phá Tầng' : 'Diệt Ma', n < LAYERS ? `Ma công tầng ${n} đã vỡ` : 'Mười tầng ma công tan nát', { power: n < LAYERS ? Math.min(5, 1 + Math.ceil(n / 2)) : 6, y: n < LAYERS ? 620 : 500, tint: [0xff1a3a, 0xffd0d4] });
+    }
     if (this.mode === 'boss') {
       const left = this.engine.heads(this.engine.units.find((u) => u.champ.boss)), cut = 9 - left;
       if (left >= this.heads) return;
@@ -208,6 +220,7 @@ export class BattleScene extends Phaser.Scene {
     music(null);
     play(win ? 'win' : 'lose');
     if (this.mode === 'boss') return this.bossResult(win);
+    if (this.mode === 'invade') return this.invadeResult(win);
     if (this.mode === 'arena') return this.arenaResult(win);
     const got = finishStage(this.stage, win);
     this.board({
@@ -223,6 +236,16 @@ export class BattleScene extends Phaser.Scene {
       line: `${damage.toLocaleString('vi-VN')} sát thương, chém ${9 - this.engine.heads(b)} trên 9 đầu`,
       notes: [got.record && ['Kỷ lục mới!', '#ffd27a'], got.unlocked && [`Mở Boss cấp ${save.boss.best}`, '#ff9a6a'], !got.paid && ['Trận đánh thử, không có quà', '#b89c78']].filter(Boolean),
       main: ['Về Hang Rồng', () => this.scene.start('Boss')], left: ['Xếp Đội', () => this.scene.start('Formation', { back: 'Boss' })],
+    });
+  }
+
+  invadeResult(win) {
+    const b = this.engine.units.find((u) => u.champ.boss), damage = b.champ.stats.hp - b.hp, got = finishInvade(damage, this.paid), total = layersBroken(this.raid.force, this.raid.before + damage);
+    this.board({
+      title: win ? 'Diệt Ma' : 'Thu Quân', win: win || got.layers.length > 0, got, loot: got.loot,
+      line: `${damage.toLocaleString('vi-VN')} sát thương, ma công đã vỡ ${total}/${LAYERS} tầng`,
+      notes: [got.layers.length && [`Phá tầng ${got.layers.join(', ')}, nhận quà tầng`, '#ff9aa4'], got.record && ['Kỷ lục mới trong đợt!', '#ffd27a'], !got.paid && ['Trận đánh thử, không tính sát thương', '#b89c78']].filter(Boolean),
+      main: ['Về Ma Giáo', () => this.scene.start('Invade')], left: ['Xếp Đội', () => this.scene.start('Formation', { back: 'Invade' })],
     });
   }
 

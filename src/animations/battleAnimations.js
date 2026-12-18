@@ -12,6 +12,7 @@ import { fusedSkill } from './fusionShow.js';
 import { DUO_LOOK, duoSkill } from './duoShow.js';
 import { godSkill, unfold } from './godStage.js';
 import { bossSkill } from './bossShow.js';
+import { demonSkill } from './demonShow.js';
 import { relicShow } from './relicShow.js';
 import { PER_HIT, PER_WAVE, ULTIMATES } from './ultimates.js';
 
@@ -152,7 +153,7 @@ async function showResults(scene, views, results, gap, { perHit, perWave, me, th
 
 export async function playSkill(scene, views, unit, ev) {
   const me = views.get(unit.uid), hits = ev.results.filter((r) => r.kind === 'damage'), ult = ev.kind === 'ultimate';
-  if (unit.champ.boss) return bossSkill(scene, { me, views, ev, show: (list) => showResults(scene, views, list, 0, { me, theme: THEMES[unit.champ.id], big: ult, id: unit.champ.id }) });
+  if (unit.champ.boss) return (unit.champ.id === 'huyetma' ? demonSkill : bossSkill)(scene, { me, views, ev, show: (list) => showResults(scene, views, list, 0, { me, theme: THEMES[unit.champ.id], big: ult, id: unit.champ.id }) });
   if (unit.champ.fused) { // người hợp thể: đòn nào cũng có cảnh riêng
     const struck = ev.results.filter((r) => views.get(r.uid).side !== me.side), seen = [...new Set((struck.length ? struck : ev.results).map((r) => r.uid))].map((uid) => views.get(uid)), theme = DUO_LOOK[unit.champ.id];
     await fusedSkill(scene, { me, targets: seen, unit, ev, show: (list) => showResults(scene, views, list, list.filter((r) => r.kind === 'damage').length > 1 ? 40 : 0, { me, theme, big: ult, id: unit.champ.front }) });

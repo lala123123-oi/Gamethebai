@@ -25,7 +25,7 @@ async function lobby(id) {
   return size(out, 660);
 }
 async function avatar(id, awake) {
-  const [vx, vy, s, a = 0] = VIEW[id], px = 720, k = px / s, rim = RIM[id], z = 260 / s, frame = [260, 260], cam = `translate(130 134) rotate(${a}) scale(${z}) translate(${-vx} ${-vy})`, tint = '#' + ROLES[CHAMPIONS.find((c) => c.id === id).role].color.toString(16).padStart(6, '0');
+  const [vx, vy, s, a = 0] = VIEW[id], px = 720, k = px / s, rim = RIM[id], z = 260 / s, frame = [260, 260], cam = `translate(130 134) rotate(${a}) scale(${z}) translate(${-vx} ${-vy})`, tint = '#' + (ROLES[CHAMPIONS.find((c) => c.id === id)?.role]?.color ?? 0x8a0a1e).toString(16).padStart(6, '0');
   const bg = paint(await shot(id, { what: 'scene', frame, px, tint }), rim, { k: 2, rad: 4, lit: 0.25, floor: false }), aura = paint(await shot(id, { what: 'aura', frame, cam, px }), rim, { k, rad: 4, lit: 0.5, floor: false });
   const raw = await shot(id, { awake, frame, cam, px }), man = paint(raw, rim, { k, rad: 3, floor: false, keep: faceMask(px, px, px / 2, px * 0.52, 74 * k).map((v) => v * 0.65) });
   const out = canvas(px, px), x = out.getContext('2d'); x.drawImage(bg, 0, 0); x.drawImage(aura, 0, 0); stand(x, man, rim, awake ? 1.6 : 0.9);

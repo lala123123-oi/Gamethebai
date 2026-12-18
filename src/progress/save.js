@@ -3,14 +3,15 @@ import { championById } from '../champions/champions.js';
 import { EVOLUTION, MAX_EVO } from '../champions/evolution.js';
 import { RELICS } from '../champions/relics.js';
 import { STAGES, rewardOf, xpNeeded, levelScale, CAPTAIN_BONUS } from './stages.js';
-import { DIVINE, ITEMS, SLOTS, MAX_PLUS, MAX_HERO_LEVEL, BAG_SIZE, RELIC_COST, RELIC_LEVEL, bestKit, bonusOf, heroCost, itemCost, itemPrice, itemStats, makeRelic, relicKey, rollItem } from './items.js';
+import { DIVINE, ITEMS, SLOTS, MAX_PLUS, MAX_HERO_LEVEL, BAG_SIZE, RELIC_COST, RELIC_LEVEL, bestKit, bonusOf, heroCost, rareItem, itemCost, itemPrice, itemStats, makeRelic, relicKey, rollItem } from './items.js';
 
 const KEY = 'tanlua.v1';
 // rich: đang bật vàng vô hạn, tiêu không trừ vàng thật.
 // boss: { level: cấp đang đánh, best: cấp cao nhất đã mở, top: sát thương kỷ lục, day, left: số lượt còn trong ngày }; arena: đấu trường; errands: ba chuyến ủy thác (xem progress/modes.js)
 // hall: tướng đứng ở sảnh (chỉ để ngắm, trống thì là người dẫn đường); stage: ải đang chọn; best: ải xa nhất đã mở; heroLv: cấp cường hóa từng tướng; evo: bậc tiến hóa từng tướng; bag: túi đồ
 const fresh = () => ({ captain: null, hall: null, owned: [], team: [null, null, null, null, null, null], level: 1, xp: 0, gold: 0, rich: false, stage: 0, best: 0, speed: 1, heroLv: {}, evo: {}, bag: [], nextUid: 1,
-  boss: { level: 1, best: 1, top: 0, day: '', left: 0 }, arena: { cups: 0, best: 0, streak: 0, wins: 0, claimed: 0, rivals: [] }, errands: [null, null, null], errandNames: [] });
+  boss: { level: 1, best: 1, top: 0, day: '', left: 0 }, arena: { cups: 0, best: 0, streak: 0, wins: 0, claimed: 0, rivals: [] }, errands: [null, null, null], errandNames: [],
+  invade: { id: '', force: 1, dealt: 0, claimed: 0, day: '', left: 0, top: 0 } }); // Ma Giáo Xâm Lấn, xem progress/modes.js
 export const save = fresh();
 export const STARTERS = ['thietson', 'thienco', 'hoalinh']; // ba người đầu tiên, một trong số đó dẫn đường
 
@@ -228,9 +229,9 @@ export function earn({ gold = 0, xp = 0 }) {
   return levels;
 }
 // Nhặt một món như rơi ở ải index. Túi đầy thì đổi ra vàng: { item, sold }
-export function loot(index, rng = Math.random) {
+export function loot(index, rng = Math.random, rarity) {
   const none = (id) => !relicOf(id), mates = save.team.filter((id) => id && none(id)); // thần binh ưu tiên người đang ra trận
-  const item = rollItem(index, rng, mates.length ? mates : save.owned.filter(none)), full = spare() >= BAG_SIZE && !ITEMS[item.base].hero, sold = full ? itemPrice(item) : 0;
+  const item = rarity === undefined ? rollItem(index, rng, mates.length ? mates : save.owned.filter(none)) : rareItem(rarity, rng), full = spare() >= BAG_SIZE && !ITEMS[item.base].hero, sold = full ? itemPrice(item) : 0;
   if (full) save.gold += sold; else save.bag.push(Object.assign(item, { uid: save.nextUid++ }));
   return { item, sold };
 }

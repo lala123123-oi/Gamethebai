@@ -5,8 +5,9 @@ import { scenic } from './gear.js';
 import { MEN } from './heroMen.js';
 import { WOMEN } from './heroWomen.js';
 import { halo } from './evoArt.js';
+import { DEMON_AURA, DEMON_RIM, DEMON_VIEW, DEMONS } from './demonArt.js';
 
-export const HEROES = { ...MEN, ...WOMEN };
+export const HEROES = { ...MEN, ...WOMEN, ...DEMONS }; // DEMONS: Boss sự kiện, vẽ cùng một cách
 
 // Hào quang sau lưng, lấy từ hình cảnh tuyệt kỹ
 const around = (key, list) => list.map(([x, y, w, a = 0, flipX = 1]) => scenic(key, x, y, w, { a, flipX })).join('');
@@ -86,3 +87,4 @@ export function portraitSvg(id, tint, evo = 0) {
   const [x, y, size, a = 0] = VIEW[id], k = 260 / size;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 260 260"><g stroke="none">${inkScene('#' + tint.toString(16).padStart(6, '0'))}</g>${group(id, true, `translate(130 130) rotate(${a}) scale(${k}) translate(${-x} ${-y})`, k, evo)}</svg>`;
 }
+Object.assign(AURA, DEMON_AURA); Object.assign(VIEW, DEMON_VIEW); Object.assign(RIM, DEMON_RIM); Object.assign(MOTIFS, { huyetma: 'flame' });

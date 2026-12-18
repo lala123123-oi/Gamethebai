@@ -27,7 +27,7 @@ export class FormationScene extends Phaser.Scene {
     music('home');
     backdrop(this, 'bg-battle').setTint(0x8a7a74);
     playerBar(this);
-    this.add.text(360, 134 + HEAD + GAP / 2, this.back ? { Boss: 'Đội Săn Boss', Arena: 'Đội Đấu Trường' }[this.back] : `Ải ${save.stage + 1}: ${STAGES[save.stage].name}`, FONT.title(46)).setOrigin(0.5);
+    this.add.text(360, 134 + HEAD + GAP / 2, this.back ? { Boss: 'Đội Săn Boss', Arena: 'Đội Đấu Trường', Invade: 'Đội Diệt Ma' }[this.back] : `Ải ${save.stage + 1}: ${STAGES[save.stage].name}`, FONT.title(46)).setOrigin(0.5);
     panel(this, 30, 172 + A, 660, 456, { alpha: 0.85 });
     this.add.text(360, 177 + A, 'Hàng trước đỡ đòn', FONT.text(19, '#d8b478', true)).setOrigin(0.5, 0).setDepth(5).setStroke('#14090c', 5);
     this.add.text(360, 395 + A, 'Hàng sau đánh từ xa', FONT.text(19, '#d8b478', true)).setOrigin(0.5, 0).setDepth(5).setStroke('#14090c', 5);

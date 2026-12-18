@@ -8,7 +8,8 @@ import { lobbyImage, queueLobby, regalia, wearLobby } from '../components/skin.j
 import { navBar, playerBar } from '../components/hud.js';
 import { music, play } from '../audio/sound.js';
 import { save, store, teamPower, enemyPower, hallHero, turnHall, canEvolve } from '../progress/save.js';
-import { bossTries, errandReady } from '../progress/modes.js';
+import { LAYERS, bossTries, errandReady, invadeState, layersBroken } from '../progress/modes.js';
+import { artUrl } from '../assets/artFiles.js';
 import { STAGES } from '../progress/stages.js';
 
 // Người đứng trên bệ đá trong phong cảnh; máy dài thì người cao theo, các khung bên dưới dời xuống đáy
@@ -17,7 +18,7 @@ const K = SIZE.h / 1280, STAND = 640 + 172 * K, WIDE = 466 * Math.min(1.22, K);
 export class HomeScene extends Phaser.Scene {
   constructor() { super(frame('Home')); }
 
-  preload() { queueLobby(this, hallHero()); }
+  preload() { queueLobby(this, hallHero()); if (!this.textures.exists('portrait-huyetma')) this.load.image('portrait-huyetma', artUrl('huyetma', 'card_avatar')); }
 
   create() {
     music('home');
@@ -46,6 +47,19 @@ export class HomeScene extends Phaser.Scene {
       tappable(box, () => this.scene.start(scene));
       if (ready) dot(x + 42, y - 44);
     });
+
+    // Sự kiện cuối tuần ở bên trái: đang mở thì nhãn đỏ nhấp nháy
+    {
+      const st = invadeState(), x = 64, y = 262 + HEAD, ready = st.open && st.left > 0 && layersBroken(st.force, st.dealt) < LAYERS, g = this.add.graphics();
+      g.fillStyle(0x14090c, 0.9).fillPoints([{ x: 0, y: -58 }, { x: 54, y: -4 }, { x: 0, y: 50 }, { x: -54, y: -4 }], true).lineStyle(4, st.open ? 0xff3a4a : 0x8a5a50).strokePoints([{ x: 0, y: -58 }, { x: 54, y: -4 }, { x: 0, y: 50 }, { x: -54, y: -4 }], true);
+      const face = this.add.image(0, -4, 'portrait-huyetma').setDisplaySize(76, 76), cut = this.make.graphics().fillPoints([{ x: x, y: y - 50 }, { x: x + 46, y: y - 4 }, { x: x, y: y + 42 }, { x: x - 46, y: y - 4 }], true);
+      face.setMask(cut.createGeometryMask());
+      const tag = this.add.text(0, -66, st.open ? 'Sự Kiện' : 'Thứ Bảy', FONT.text(17, st.open ? '#ffffff' : '#d8b8a0', true)).setOrigin(0.5).setStroke(st.open ? '#a00a22' : '#14090c', 6);
+      const box = this.add.container(x, y, [this.add.image(0, 0, 'glow').setDisplaySize(170, 170).setTint(st.open ? 0x8a0a1e : 0x14090c).setAlpha(0.9), g, face, tag, this.add.text(0, 60, 'Ma Giáo', FONT.text(21, '#ffe2a8', true)).setOrigin(0.5).setStroke('#14090c', 6)]).setSize(120, 130);
+      tappable(box, () => this.scene.start('Invade'));
+      if (st.open) this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+      if (ready) dot(x + 42, y - 44);
+    }
 
     const s = STAGES[save.stage], fresh = s.recruits.filter((id) => !save.owned.includes(id)), prize = fresh.length ? `, thắng được ${fresh.map((id) => championById(id).name).join(' và ')}` : '';
     panel(this, 16, 1042 + FOOT, 688, 138);
