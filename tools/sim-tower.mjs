@@ -2,10 +2,11 @@
 import { CombatEngine } from '../src/combat/CombatEngine.js';
 import { championById } from '../src/champions/champions.js';
 import { STAGES } from '../src/progress/stages.js';
-import { save, begin, heroPower, allySlots, enemySlots, finishStage, levelUp, heroLevel, forge, evolve, evoOf, quickEquip, sellJunk, craft } from '../src/progress/save.js';
+import { save, begin, heroPower, allySlots, enemySlots, finishStage, levelUp, heroLevel, forge, evolve, evoOf, quickEquip, sellJunk, craft, giveBest } from '../src/progress/save.js';
 import { EVOLUTION, MAX_EVO } from '../src/champions/evolution.js';
 import * as T from '../src/progress/tower.js';
 const RUNS = +(process.argv[2] ?? 6), TRY = +(process.argv[3] ?? 5), CHECK = [2, 5, 8, 11, 13, 15, 17], out = {};
+const FULL = process.argv[4] === 'full'; // full: mỗi mốc phát đồ Thần tối đa cho mọi tướng, như người chơi bật đồ xịn
 let seen = '';
 function spend() {
   const team = save.team.filter(Boolean), look = save.nextUid + team.join();
@@ -24,6 +25,7 @@ for (let r = 0; r < RUNS; r++) {
     if (!CHECK.includes(i)) continue;
     spend();
     const keep = JSON.stringify(save);
+    if (FULL) giveBest();
     for (const week of [new Date(2026, 11, 21), new Date(2026, 11, 28), new Date(2027, 0, 4)]) {
       save.tower = { id: '', force: 1, floor: 0, tries: 0, best: 0 };
       const st = T.towerState(+week), team0 = [...save.team]; let f = 1;

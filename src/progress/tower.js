@@ -46,10 +46,24 @@ export function towerWeek(now = Date.now()) {
   return { id: `${start.getFullYear()}-${start.getMonth() + 1}-${start.getDate()}`, start: +start, end: +new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7) };
 }
 const forceNow = () => { const s = STAGES[Math.min(save.best, STAGES.length - 1)]; return Number((s.scale * EVOLUTION[s.evo ?? 0].stats).toFixed(3)); };
-// Sang tuần mới thì tháp mở lại từ tầng 1, sức địch tính theo ải xa nhất lúc đó
+// Sức thật của người chơi: 6 tướng mạnh nhất đang có (tính cả cấp, tiến hóa, trang bị, bộ đồ), đổi ra hệ số nhân chỉ số gốc.
+// Địch trong tháp lấy theo cái này, nên đồ xịn mang vào không đè bẹp được tháp
+function forceOf() {
+  const best = save.owned.map((id) => heroPower(id)).sort((a, b) => b - a).slice(0, 6);
+  if (!best.length) return 0;
+  const avg = best.reduce((a, b) => a + b, 0) / best.length, base = (k) => CHAMPIONS.reduce((x, c) => x + k(c.stats), 0) / CHAMPIONS.length;
+  const grow = base((s) => s.hp / 6 + Math.max(s.atk, s.mag) * 2), still = base((s) => s.def + s.mdef + s.spd);
+  return Math.max(0, (avg - still) / grow);
+}
+const VER = 2; // đổi số này khi đổi cách tính sức địch, để tuần đang chạy tính lại
+export const towerForce = () => Number(Math.max(forceNow(), forceOf() * PUSH).toFixed(3));
+const PUSH = 1;
+// Sang tuần mới thì tháp mở lại từ tầng 1, sức địch tính theo sức đội lúc đó
 export function towerState(now = Date.now()) {
   const w = towerWeek(now), t = save.tower;
-  if (t.id !== w.id) Object.assign(t, { id: w.id, force: forceNow(), floor: 0, tries: 0, hp: {}, boons: [], offer: null, lives: LIVES });
+  if (t.id !== w.id) Object.assign(t, { id: w.id, force: towerForce(), v: VER, floor: 0, tries: 0, hp: {}, boons: [], offer: null, lives: LIVES });
+  // Bản lưu tính sức địch kiểu cũ: mở lại tuần này từ tầng 1 với sức địch mới để chơi được luật sinh tồn
+  if (t.v !== VER) Object.assign(t, { force: towerForce(), v: VER, floor: 0, hp: {}, boons: [], offer: null, lives: LIVES });
   t.hp ??= {}; t.boons ??= []; t.offer ??= null; t.lives ??= LIVES; // bản lưu từ trước khi có luật sinh tồn
   return { ...t, ...w };
 }
@@ -65,7 +79,7 @@ export function floorOf(f, st = towerState()) {
   const rng = seeded(`${st.id}:${f}`), law = f === 1 ? 'none' : DRAW[Math.floor(rng() * DRAW.length)], sects = Object.keys(SECTS);
   const sect = law === 'sect' ? sects[Math.floor(rng() * sects.length)] : null;
   const pool = [...CHAMPIONS].sort(() => rng() - 0.5), front = pool.filter((c) => c.row === 'front'), back = pool.filter((c) => c.row !== 'front');
-  const chief = f % 10 === 0, evo = Math.min(3, Math.floor(f / 10)), k = st.force * (0.42 + 0.032 * f + Math.max(0, f - 18) * 0.03) * (chief ? 1.08 : 1);
+  const chief = f % 10 === 0, evo = Math.min(3, Math.floor(f / 10)), k = st.force * (0.4 + 0.027 * f + Math.max(0, f - 16) * 0.035) * (chief ? 1.08 : 1);
   const L = LAWS[law], foes = [...front.slice(0, 3).map((c, lane) => ({ c, row: 'front', lane })), ...back.slice(0, 3).map((c, lane) => ({ c, row: 'back', lane }))]
     .filter((x) => law !== 'duel' || x.row === 'front')
     .map(({ c, row, lane }) => {
