@@ -495,3 +495,23 @@ console.log('Âm thanh OK.');
   assert.ok(evolve(who)); assert.equal(save.souls[who], 0); assert.equal(save.gold, 0); assert.equal(evolve(who), false);
   console.log('Tầm Bảo Các OK:', count.map((c) => (c / 40).toFixed(1) + '%').join(' '));
 }
+
+// Võ Lâm Đại Hội: tuần đổi đề, đội và luật cố định trong tuần, thắng mới lên tầng, quà mốc 5 và 10
+{
+  const T = await import('../src/progress/tower.js');
+  const mon = +new Date(2026, 11, 21, 9), sun = +new Date(2026, 11, 27, 22), next = +new Date(2026, 11, 28, 1);
+  assert.equal(T.towerWeek(mon).id, T.towerWeek(sun).id); assert.notEqual(T.towerWeek(sun).id, T.towerWeek(next).id);
+  save.tower = { id: '', force: 1, floor: 0, tries: 0, best: 0 };
+  const st = T.towerState(mon);
+  assert.deepEqual(T.floorOf(7, st), T.floorOf(7, st));
+  for (let f = 1; f <= T.FLOORS; f++) { const fl = T.floorOf(f, st); assert.ok(T.LAWS[fl.law] && fl.foes.length >= 3 && new Set(fl.foes.map((x) => x.id)).size === fl.foes.length, `tầng ${f}`); }
+  assert.equal(T.floorOf(1, st).law, 'none');
+  assert.equal(T.finishTower(2, true).first, false); assert.equal(save.tower.floor, 0); // phải qua tầng 1 trước
+  assert.equal(T.finishTower(1, false).gold, 0);
+  for (let f = 1; f <= 5; f++) assert.ok(T.finishTower(f, true).first);
+  assert.equal(save.tower.floor, 5);
+  const fl = T.floorOf(4, st), e = new CombatEngine(T.towerAllies(fl), fl.foes, championById, Math.random, fl.rounds ? { rounds: fl.rounds } : {});
+  e.start(); let n = 0; while (!e.winner && n++ < 900) e.nextTurn(); assert.ok(e.winner);
+  T.towerState(next); assert.equal(save.tower.floor, 0); assert.equal(save.tower.best, 5); // tuần mới leo lại, kỷ lục giữ
+  console.log('Võ Lâm Đại Hội OK.');
+}

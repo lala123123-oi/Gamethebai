@@ -12,6 +12,8 @@ import { LAYERS, bossTries, errandReady, invadeState, layersBroken } from '../pr
 import { artUrl } from '../assets/artFiles.js';
 import { jade } from './GachaScene.js';
 import { canPull } from '../progress/gacha.js';
+import { pagoda } from './TowerScene.js';
+import { FLOORS, towerState } from '../progress/tower.js';
 import { STAGES } from '../progress/stages.js';
 
 // Người đứng trên bệ đá trong phong cảnh; máy dài thì người cao theo, các khung bên dưới dời xuống đáy
@@ -70,6 +72,12 @@ export class HomeScene extends Phaser.Scene {
       const box = this.add.container(x, y, [this.add.image(0, -6, 'glow').setDisplaySize(170, 170).setTint(0x3a2a0c).setAlpha(0.9), this.add.image(0, -10, 'glow').setDisplaySize(90, 90).setTint(0xffc83a).setBlendMode('ADD').setAlpha(0.6), g, jade(this, 0, 0, 9), this.add.text(0, 46, 'Tầm Bảo', FONT.text(21, '#ffe2a8', true)).setOrigin(0.5).setStroke('#14090c', 6)]).setSize(112, 112);
       tappable(box, () => this.scene.start('Gacha'));
       if (canPull(10) && !save.rich) dot(x + 42, y - 44);
+    }
+    // Võ Lâm Đại Hội: tháp đổi mỗi tuần. Tuần mới chưa đánh thì chấm đỏ
+    {
+      const st = towerState(), x = 64, y = 616, box = this.add.container(x, y, [this.add.image(0, 0, 'glow').setDisplaySize(170, 170).setTint(0x14090c).setAlpha(0.9), pagoda(this, 0, 2, 1.25), this.add.text(0, 46, 'Đại Hội', FONT.text(21, '#ffe2a8', true)).setOrigin(0.5).setStroke('#14090c', 6)]).setSize(112, 112);
+      tappable(box, () => this.scene.start('Tower'));
+      if (!st.tries && st.floor < FLOORS) dot(x + 42, y - 44);
     }
 
     const s = STAGES[save.stage], fresh = s.recruits.filter((id) => !save.owned.includes(id)), prize = fresh.length ? `, thắng được ${fresh.map((id) => championById(id).name).join(' và ')}` : '';
