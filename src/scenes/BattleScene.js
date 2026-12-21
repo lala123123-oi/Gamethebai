@@ -13,7 +13,7 @@ import { BOSS_ROUNDS, INVADE_ROUNDS, LAYERS, RANKS, bossHp, bossSlots, enterBoss
 import { itemName, ITEMS, RARITY } from '../progress/items.js';
 import { BossView, queueBoss } from '../components/BossView.js';
 import { DemonView, queueDemon } from '../components/DemonView.js';
-import { FLOORS, finishTower, floorOf, towerAllies, towerState } from '../progress/tower.js';
+import { FLOORS, enterTower, finishTower, floorOf, towerAllies, towerState, woundAllies } from '../progress/tower.js';
 import { CHAIN, shout } from '../components/banner.js';
 import { itemBox } from '../components/heroPicker.js';
 import { queueDuos, queueFusions, queueGod, queueSkin, queueUltimate, trimSkins } from '../components/skin.js';
@@ -57,10 +57,12 @@ export class BattleScene extends Phaser.Scene {
     if (boss) { this.level = save.boss.level; this.paid = enterBoss(); }
     if (demon) { this.paid = enterInvade(); this.layers = layersBroken(this.raid.force, this.raid.before); }
     if (this.mode !== 'tower') this.floor = null;
+    else this.paid = enterTower();
     this.limit = boss ? BOSS_ROUNDS : demon ? INVADE_ROUNDS : this.floor?.rounds ?? 0; // số hiệp tối đa, 0: theo luật thường
     backdrop(this, boss ? 'bg-boss' : 'bg-battle').setTint(boss ? 0xffffff : demon ? 0x8a3440 : this.floor ? 0xe0c89a : this.rival ? 0xc8d4ff : STAGES[this.stage].tint ?? 0xffffff);
     embers(this, { x: 0, y: 1020 + FOOT, w: 720 }, 200);
     this.engine = new CombatEngine(this.floor ? towerAllies(this.floor) : allySlots(), this.foes, fighterById, Math.random, this.limit ? { rounds: this.limit } : {});
+    if (this.floor && this.paid) woundAllies(this.engine); // tháp sinh tồn: vào trận với máu còn lại trong tuần
     this.views = new Map(this.engine.units.map((u) => [u.uid, u.champ.id === 'huyetma' ? new DemonView(this, u, this.raid) : u.champ.boss ? new BossView(this, u, this.level) : new UnitView(this, u, this.mode === 'stage')]));
     this.heads = boss ? 9 : 0;
 
@@ -76,7 +78,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.speedButton = button(this, 130, 1228 + FOOT, '', () => { save.speed = (save.speed % 3) + 1; store(); this.applySpeed(); }, { w: 222, h: 72, size: 28 }).setDepth(2500);
     soundButton(this, 360, 1228 + FOOT, { w: 222, h: 72, size: 28 }).setDepth(2500);
-    this.leaveButton = button(this, 590, 1228 + FOOT, { stage: 'Rời Trận', tower: 'Rời Trận', boss: 'Thu Quân', invade: 'Thu Quân', arena: 'Nhận Thua' }[this.mode], () => this.leave(), { w: 222, h: 72, size: 28 }).setDepth(2500);
+    this.leaveButton = button(this, 590, 1228 + FOOT, { stage: 'Rời Trận', tower: 'Nhận Thua', boss: 'Thu Quân', invade: 'Thu Quân', arena: 'Nhận Thua' }[this.mode], () => this.leave(), { w: 222, h: 72, size: 28 }).setDepth(2500);
     this.applySpeed(); lens(this);
     this.cameras.main.fadeIn(350, 13, 7, 8);
     this.run();
@@ -85,12 +87,11 @@ export class BattleScene extends Phaser.Scene {
   // Boss và đấu trường: rời giữa chừng là kết thúc trận, nên phải bấm hai lần
   leave() {
     if (this.mode === 'stage') return this.scene.start('Home');
-    if (this.mode === 'tower') return this.scene.start('Tower'); // thua ở tháp không mất gì nên rời luôn
     if (this.over) return;
     if (this.sure) { this.engine.winner ??= 'enemy'; return this.showResult(this.engine.winner === 'ally'); }
     const { label } = this.leaveButton, old = label.text;
     this.sure = true; label.setText('Chắc Chưa?');
-    notice(this, this.limit ? 'Bấm lần nữa để thu quân, nhận quà theo sát thương.' : 'Bấm lần nữa để nhận thua.');
+    notice(this, this.floor ? 'Bấm lần nữa để nhận thua, mất một lượt thua của tuần.' : this.limit ? 'Bấm lần nữa để thu quân, nhận quà theo sát thương.' : 'Bấm lần nữa để nhận thua.');
     this.time.delayedCall(2600 * this.speed, () => { this.sure = false; label.setText(old); });
   }
 
@@ -255,12 +256,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   towerResult(win) {
-    const f = this.floor.f, got = finishTower(f, win), top = f >= FLOORS;
+    const f = this.floor.f, got = finishTower(f, win, this.engine, this.paid), top = f >= FLOORS, pick = win && got.paid && f < FLOORS;
     this.board({
       title: win ? (top && got.first ? 'Đăng Đỉnh' : `Qua Tầng ${f}`) : 'Bại Trận', win, got, loot: got.loot,
       line: win ? (got.first ? `Võ Lâm Đại Hội, luật ${this.floor.name}` : 'Tầng đã qua, đánh lại không có quà') : `Luật ${this.floor.name}: ${this.floor.text}`,
-      notes: got.souls.map((id) => [`Nhận 1 Hồn Tướng của ${championById(id).name}`, '#d8b0ff']),
-      main: [win && !top ? 'Tầng Tiếp' : 'Đánh Lại', () => this.scene.restart({ mode: 'tower' })], left: ['Về Đại Hội', () => this.scene.start('Tower')],
+      notes: [...got.souls.map((id) => [`Nhận 1 Hồn Tướng của ${championById(id).name}`, '#d8b0ff']), got.fallen?.length && [`${got.fallen.map((id) => championById(id).name).join(', ')} gục, nghỉ tới hết tuần`, '#ff8a7a'], !win && got.paid && [got.lives ? `Mất một lượt thua, còn ${got.lives}` : 'Hết lượt thua, tuần này dừng ở đây', '#ff9a6a'], !got.paid && ['Đánh luyện tay, không tính gì', '#b89c78']].filter(Boolean),
+      main: [pick ? 'Chọn Bí Kíp' : 'Về Đại Hội', () => this.scene.start('Tower')], left: ['Xếp Đội', () => this.scene.start('Formation', { back: 'Tower' })],
     });
   }
 

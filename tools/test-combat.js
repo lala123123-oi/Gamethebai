@@ -496,22 +496,38 @@ console.log('Âm thanh OK.');
   console.log('Tầm Bảo Các OK:', count.map((c) => (c / 40).toFixed(1) + '%').join(' '));
 }
 
-// Võ Lâm Đại Hội: tuần đổi đề, đội và luật cố định trong tuần, thắng mới lên tầng, quà mốc 5 và 10
+// Võ Lâm Đại Hội: tuần đổi đề, đội và luật cố định trong tuần, máu giữ qua tầng, ba lượt thua, bí kíp
 {
   const T = await import('../src/progress/tower.js');
   const mon = +new Date(2026, 11, 21, 9), sun = +new Date(2026, 11, 27, 22), next = +new Date(2026, 11, 28, 1);
   assert.equal(T.towerWeek(mon).id, T.towerWeek(sun).id); assert.notEqual(T.towerWeek(sun).id, T.towerWeek(next).id);
   save.tower = { id: '', force: 1, floor: 0, tries: 0, best: 0 };
+  save.team = ['thietson', 'vanhac', 'macanh', 'thienco', 'hoalinh', 'tuhu']; for (const id of save.team) if (!save.owned.includes(id)) save.owned.push(id);
   const st = T.towerState(mon);
+  assert.equal(save.tower.lives, T.LIVES);
   assert.deepEqual(T.floorOf(7, st), T.floorOf(7, st));
   for (let f = 1; f <= T.FLOORS; f++) { const fl = T.floorOf(f, st); assert.ok(T.LAWS[fl.law] && fl.foes.length >= 3 && new Set(fl.foes.map((x) => x.id)).size === fl.foes.length, `tầng ${f}`); }
   assert.equal(T.floorOf(1, st).law, 'none');
-  assert.equal(T.finishTower(2, true).first, false); assert.equal(save.tower.floor, 0); // phải qua tầng 1 trước
-  assert.equal(T.finishTower(1, false).gold, 0);
-  for (let f = 1; f <= 5; f++) assert.ok(T.finishTower(f, true).first);
-  assert.equal(save.tower.floor, 5);
-  const fl = T.floorOf(4, st), e = new CombatEngine(T.towerAllies(fl), fl.foes, championById, Math.random, fl.rounds ? { rounds: fl.rounds } : {});
-  e.start(); let n = 0; while (!e.winner && n++ < 900) e.nextTurn(); assert.ok(e.winner);
-  T.towerState(next); assert.equal(save.tower.floor, 0); assert.equal(save.tower.best, 5); // tuần mới leo lại, kỷ lục giữ
+  const play = (f, force) => { const fl = T.floorOf(f, st), paid = T.enterTower(), e = new CombatEngine(T.towerAllies(fl), fl.foes, championById, Math.random, fl.rounds ? { rounds: fl.rounds } : {}); T.woundAllies(e); e.start(); let n = 0; while (!e.winner && n++ < 900) e.nextTurn(); if (force) e.winner = force; return T.finishTower(f, e.winner === 'ally', e, paid); };
+  // Thắng: trả lại lượt, giữ máu, có ba bí kíp để chọn
+  const g1 = play(1, 'ally'); assert.ok(g1.first); assert.equal(save.tower.lives, T.LIVES); assert.equal(save.tower.offer.length, 3);
+  assert.ok(Object.values(save.tower.hp).every((v) => v >= 0 && v <= 1));
+  const pickable = save.tower.offer.find((k) => !T.BOONS[k].now) ?? save.tower.offer[0]; assert.ok(T.chooseBoon(pickable)); assert.equal(save.tower.offer, null);
+  // Bí kíp đổi chỉ số đội
+  save.tower.boons = ['blade']; const fl2 = T.floorOf(2, st), plain = allySlots().find((x) => x.id === 'thietson'), boosted = T.towerAllies(fl2).find((x) => x.id === 'thietson');
+  if (boosted) assert.equal(boosted.stats.atk, Math.round(plain.stats.atk * 1.08 * (fl2.law === 'sect' && championById('thietson').sect === fl2.sect ? 1.3 : 1)));
+  // Máu vào trận đúng như đã ghi; người đã gục không ra trận
+  save.tower.hp = { thietson: 0.5, vanhac: 0 };
+  const e2 = new CombatEngine(T.towerAllies(fl2), fl2.foes, championById); T.woundAllies(e2);
+  const ts = e2.units.find((u) => u.origin === 'thietson'); if (ts) assert.equal(ts.hp, Math.round(ts.champ.stats.hp * 0.5));
+  assert.ok(!e2.units.some((u) => u.side === 'ally' && u.origin === 'vanhac'));
+  // Thua ba lần là hết lượt tuần này
+  for (let k = 0; k < T.LIVES; k++) play(2, 'enemy');
+  assert.equal(save.tower.lives, 0); assert.equal(save.tower.floor, 1);
+  // Đan dược: hồi máu và cứu người
+  save.tower.offer = ['herb', 'soul', 'blade']; save.tower.hp = { thietson: 0.3, vanhac: 0 }; assert.ok(T.chooseBoon('herb')); assert.equal(save.tower.hp.thietson, 0.75); assert.equal(save.tower.hp.vanhac, 0);
+  save.tower.offer = ['soul', 'herb', 'blade']; assert.ok(T.chooseBoon('soul')); assert.equal(save.tower.hp.vanhac, 0.6);
+  // Tuần mới: leo lại, đủ lượt, hết vết thương, kỷ lục giữ
+  T.towerState(next); assert.equal(save.tower.floor, 0); assert.equal(save.tower.lives, T.LIVES); assert.deepEqual(save.tower.hp, {}); assert.deepEqual(save.tower.boons, []); assert.equal(save.tower.best, 1);
   console.log('Võ Lâm Đại Hội OK.');
 }

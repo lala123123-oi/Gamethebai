@@ -2,7 +2,7 @@
 import { CombatEngine } from '../src/combat/CombatEngine.js';
 import { championById } from '../src/champions/champions.js';
 import { STAGES } from '../src/progress/stages.js';
-import { save, begin, allySlots, enemySlots, finishStage, levelUp, heroLevel, forge, evolve, evoOf, quickEquip, sellJunk, craft } from '../src/progress/save.js';
+import { save, begin, heroPower, allySlots, enemySlots, finishStage, levelUp, heroLevel, forge, evolve, evoOf, quickEquip, sellJunk, craft } from '../src/progress/save.js';
 import { EVOLUTION, MAX_EVO } from '../src/champions/evolution.js';
 import * as T from '../src/progress/tower.js';
 const RUNS = +(process.argv[2] ?? 6), TRY = +(process.argv[3] ?? 5), CHECK = [2, 5, 8, 11, 13, 15, 17], out = {};
@@ -26,12 +26,21 @@ for (let r = 0; r < RUNS; r++) {
     const keep = JSON.stringify(save);
     for (const week of [new Date(2026, 11, 21), new Date(2026, 11, 28), new Date(2027, 0, 4)]) {
       save.tower = { id: '', force: 1, floor: 0, tries: 0, best: 0 };
-      const st = T.towerState(+week); let f = 1;
-      for (; f <= T.FLOORS; f++) {
-        const fl = T.floorOf(f, st); let ok = false;
-        for (let n = 0; n < TRY && !ok; n++) { const e = new CombatEngine(T.towerAllies(fl), fl.foes, championById, Math.random, fl.rounds ? { rounds: fl.rounds } : {}); e.start(); while (!e.winner) e.nextTurn(); ok = e.winner === 'ally'; }
-        if (!ok) { (laws[fl.law] ??= [0])[0]++; break; }
+      const st = T.towerState(+week), team0 = [...save.team]; let f = 1;
+      // Người chơi: thay người đã gục bằng người khỏe nhất đang nghỉ; bí kíp: máu thấp thì hồi, nhiều người gục thì cứu, không thì lấy cái đầu
+      const refill = () => { const bench = save.owned.filter((id) => !save.team.includes(id) && T.hpOf(id) > 0.3).sort((a, b) => heroPower(b) - heroPower(a)); save.team = save.team.map((id, i) => (id && T.hpOf(id) > 0 ? id : bench.shift() ?? null)); };
+      for (; f <= T.FLOORS && save.tower.lives > 0; ) {
+        refill();
+        const fl = T.floorOf(f, st);
+        if (!T.fighters(fl)) break;
+        const paid = T.enterTower(), e = new CombatEngine(T.towerAllies(fl), fl.foes, championById, Math.random, fl.rounds ? { rounds: fl.rounds } : {});
+        T.woundAllies(e); e.start(); let n = 0; while (!e.winner && n++ < 900) e.nextTurn();
+        const win = e.winner === 'ally'; T.finishTower(f, win, e, paid);
+        if (!win) { (laws[fl.law] ??= [0])[0]++; continue; }
+        const o = save.tower.offer; if (o) { const team = save.team.filter(Boolean), low = team.reduce((x, id) => x + T.hpOf(id), 0) / Math.max(1, team.length), dead = save.owned.filter((id) => T.hpOf(id) === 0).length; T.chooseBoon(o.includes('soul') && dead >= 2 ? 'soul' : o.includes('herb') && low < 0.6 ? 'herb' : o.find((k) => !T.BOONS[k].now) ?? o[0]); }
+        f++;
       }
+      save.team = team0;
       (out[i] ??= []).push(f - 1);
     }
     Object.assign(save, JSON.parse(keep));

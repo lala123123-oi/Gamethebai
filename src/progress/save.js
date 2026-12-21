@@ -13,7 +13,7 @@ const fresh = () => ({ captain: null, hall: null, owned: [], team: [null, null, 
   boss: { level: 1, best: 1, top: 0, day: '', left: 0 }, arena: { cups: 0, best: 0, streak: 0, wins: 0, claimed: 0, rivals: [] }, errands: [null, null, null], errandNames: [],
   invade: { id: '', force: 1, dealt: 0, claimed: 0, day: '', left: 0, top: 0 }, // Ma Giáo Xâm Lấn, xem progress/modes.js
   jade: 1000, souls: {}, pity: 0, pulls: 0, // Tầm Bảo Các, xem progress/gacha.js. Bản lưu cũ cũng nhận 1000 Ngọc Linh làm quà mở
-  tower: { id: '', force: 1, floor: 0, tries: 0, best: 0 } }); // Võ Lâm Đại Hội, xem progress/tower.js
+  tower: { id: '', force: 1, floor: 0, tries: 0, best: 0, hp: {}, boons: [], offer: null, lives: 3 } }); // Võ Lâm Đại Hội, xem progress/tower.js
 export const save = fresh();
 export const STARTERS = ['thietson', 'thienco', 'hoalinh']; // ba người đầu tiên, một trong số đó dẫn đường
 
