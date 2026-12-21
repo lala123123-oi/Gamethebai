@@ -24,6 +24,8 @@ import { ErrandScene } from './scenes/ErrandScene.js';
 // Phaser vẽ chữ lên canvas nên phông phải sẵn sàng trước
 const sample = 'Tàn Lửa ẤỘỮỹđ';
 await Promise.allSettled([
+  // Nạp hết mọi phần của phông (Latin, tiếng Việt...), đừng đợi trình duyệt gặp chữ mới nạp: chữ vẽ trước lúc đó sẽ dùng phông dự phòng
+  ...[...document.fonts].filter((f) => /Charm|Alegreya/.test(f.family) && !/0E01/.test(f.unicodeRange)).map((f) => f.load()),
   document.fonts.load('700 40px "Charm"', sample),
   document.fonts.load('500 20px "Alegreya Sans"', sample),
   document.fonts.load('700 20px "Alegreya Sans"', sample),
