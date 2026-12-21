@@ -2,6 +2,7 @@
 // Mỗi tướng có bảng màu và hình hạt riêng trong THEMES, đổi ở đây là đổi cả chiêu lẫn tuyệt kỹ.
 //   colors: [màu chính, màu phụ, màu điểm]; seal: vòng ấn dưới chân (sceneArt.js); shape: hình hạt, lấy từ fxArt.js; ink: vẽ đậm thay vì phát sáng; cut: góc chém lệch màn hình ở cú kết
 import { SIZE, TOP } from '../config.js';
+import { ultKey } from '../components/ultArt.js';
 import { burst, dim, fadeOut, flash, glow, picture, ring, tween } from './fx.js';
 import { SCENERY, openScenery } from './scenery.js';
 import { lens } from './camera.js';
@@ -149,7 +150,7 @@ export async function splash(scene, unit, name, FONT) {
   g.fillStyle(b).fillRect(-520, -138, 1040, 276).fillGradientStyle(from[0], from[1], from[0], from[1], 1).fillRect(-520, -128, 1040, 256).fillStyle(c, 1).fillRect(-520, 112, 1040, 5).fillRect(-520, -117, 1040, 3);
   const lines = Array.from({ length: 16 }, (_, i) => scene.add.rectangle(-s * 700, -116 + i * 15, 160 + Math.random() * 260, 2 + (i % 3) * 2, t.colors[i % 3], 0.75).setBlendMode('ADD'));
   // Tranh tuyệt kỹ nằm trong dải, mặt ở phía ngược với tên chiêu; phía tên chiêu phủ tối dần cho dễ đọc
-  const art = scene.add.image(-s * 60, 0, `ult-${unit.champ.id}`).setFlipX(!left), k = 1120 / art.frame.width, cut = 226 / k, veil = scene.add.graphics();
+  const art = scene.add.image(-s * 60, 0, ultKey(scene, unit.champ.id, unit.evo)).setFlipX(!left), k = 1120 / art.frame.width, cut = 226 / k, veil = scene.add.graphics();
   art.setScale(k).setY((0.5 - 0.42) * art.frame.height * k).setCrop(0, art.frame.height * 0.42 - cut / 2 - 2, art.frame.width, cut);
   veil.fillGradientStyle(0x0d0708, 0x0d0708, 0x0d0708, 0x0d0708, left ? 0 : 0.85, left ? 0.85 : 0, left ? 0 : 0.85, left ? 0.85 : 0).fillRect(-200, -114, 400, 226).fillStyle(0x0d0708, 0.85).fillRect(left ? 200 : -520, -114, 320, 226);
   band.add([g, art, veil, ...lines]);

@@ -3,6 +3,7 @@
 // Độ sâu: nền 1400-1449, thẻ bài 1460, vật phía trước 1600 trở lên.
 import { FONT, SIZE, TOP, PAD } from '../config.js';
 import { skinKey, wingImage } from '../components/skin.js';
+import { ultKey } from '../components/ultArt.js';
 import { EVOLUTION } from '../champions/evolution.js';
 import { EVO_ART } from '../assets/evoArt.js';
 import { play } from '../audio/sound.js';
@@ -110,7 +111,7 @@ async function unveil(scene, unit, name) {
   play(`${id}.call`);
   await tween(scene, { targets: shade, alpha: 1, duration: 130 });
   // Tranh tuyệt kỹ (960x540, mặt ở 36% ngang, 44% dọc): lúc đầu chỉ hé một khe ngang mắt, rồi mở ra cả bức
-  const art = add(scene.add.image(MID.x, y, `ult-${id}`), 2), fw = art.frame.width, fh = art.frame.height, v = { W: 1500, H: 0, y, focus: 0 };
+  const art = add(scene.add.image(MID.x, y, ultKey(scene, id, unit.evo)), 2), fw = art.frame.width, fh = art.frame.height, v = { W: 1500, H: 0, y, focus: 0 };
   const frame = () => { const S = v.W / fw, f = 0.44 + 0.06 * v.focus, h = v.H / S; art.setScale(S).setPosition(MID.x + 0.14 * v.W * (1 - v.focus), v.y + (0.5 - f) * fh * S).setCrop(0, f * fh - h / 2, fw, h); edges.forEach((o, i) => { o.y = v.y + (i ? 1 : -1) * (v.H / 2); }); };
   const edges = [-1, 1].map((s) => add(scene.add.rectangle(MID.x + s * 760, y + s * (H / 2), 760, 7, b), 4).setBlendMode('ADD'));
   const light = add(scene.add.image(MID.x, y, 'glow').setTint(a).setBlendMode('ADD').setDisplaySize(1100, 420), 0.5).setAlpha(0);
@@ -158,9 +159,9 @@ async function unveilSlabs(scene, unit, name) {
   const id = unit.champ.id, [a, b] = THEMES[id].colors, tier = EVOLUTION[2], D = 2900, all = [], add = (o, d = 0) => { all.push(o); return o.setDepth(D + d); };
   const shade = add(scene.add.rectangle(-60, TOP - 60, SIZE.w + 120, SIZE.h + 120, 0x08020f).setOrigin(0)).setAlpha(0); play(`${id}.call`); play('tier.two');
   await tween(scene, { targets: shade, alpha: 1, duration: 110 });
-  const H = 900, fw = scene.textures.getFrame(`ult-${id}`).width, fh = scene.textures.getFrame(`ult-${id}`).height, S = H / fh, w = 252 / S, x0 = fw * 0.36 - w * 1.5; // ba dải quanh gương mặt
+  const art = ultKey(scene, id, unit.evo), H = 900, fw = scene.textures.getFrame(art).width, fh = scene.textures.getFrame(art).height, S = H / fh, w = 252 / S, x0 = fw * 0.36 - w * 1.5; // ba dải quanh gương mặt
   for (const [n, i] of [0, 2, 1].entries()) {
-    const im = add(scene.add.image(MID.x + (fw / 2 - x0 - w * 1.5) * S, i % 2 ? -900 : 1900, `ult-${id}`), 2).setScale(S), bar = add(scene.add.rectangle(MID.x + (i - 1) * 252 + 126, 520, 6, H, b), 3).setBlendMode('ADD').setAlpha(0);
+    const im = add(scene.add.image(MID.x + (fw / 2 - x0 - w * 1.5) * S, i % 2 ? -900 : 1900, art), 2).setScale(S), bar = add(scene.add.rectangle(MID.x + (i - 1) * 252 + 126, 520, 6, H, b), 3).setBlendMode('ADD').setAlpha(0);
     im.setCrop(x0 + i * w, 0, w, fh); scene.tweens.add({ targets: im, y: 520, duration: 190, ease: 'Expo.out' });
     scene.time.delayedCall(110, () => { scene.cameras.main.shake(90, 0.012); flash(scene, tier.color, 0.25, 140); bar.setAlpha(i < 2 ? 1 : 0); }); await wait(scene, n < 2 ? 120 : 200);
   }
@@ -175,7 +176,7 @@ async function unveilSky(scene, unit, name) {
   const id = unit.champ.id, [a, b] = THEMES[id].colors, tier = EVOLUTION[3], D = 2900, all = [], add = (o, d = 0) => { all.push(o); return o.setDepth(D + d); };
   const shade = add(scene.add.rectangle(-60, TOP - 60, SIZE.w + 120, SIZE.h + 120, 0xffffff).setOrigin(0)).setAlpha(0); play(`${id}.call`); play('tier.three');
   await tween(scene, { targets: shade, alpha: 1, duration: 150 }); shade.setFillStyle(0x140a02);
-  const art = add(scene.add.image(0, 0, `ult-${id}`), 2), fw = art.frame.width, fh = art.frame.height, big = SIZE.h / 1280, v = { H: 2300 * big }, frame = () => { const S = v.H / fh; art.setScale(S).setPosition(MID.x + 0.14 * fw * S, 560 + 0.06 * v.H); }; frame();
+  const art = add(scene.add.image(0, 0, ultKey(scene, id, unit.evo)), 2), fw = art.frame.width, fh = art.frame.height, big = SIZE.h / 1280, v = { H: 2300 * big }, frame = () => { const S = v.H / fh; art.setScale(S).setPosition(MID.x + 0.14 * fw * S, 560 + 0.06 * v.H); }; frame();
   const rays = add(scene.add.image(MID.x, 520, 'fx-rays').setDisplaySize(1900, 1900).setTint(tier.color).setBlendMode('ADD').setAlpha(0.28), 3), rim = add(scene.add.graphics(), 5), seal = add(scene.add.image(MID.x, 520, `fx-${THEMES[id].seal}`).setDisplaySize(1500, 1500).setTint(tier.color).setBlendMode('ADD').setAlpha(0), 4);
   rim.lineStyle(10, tier.color).strokeRect(14, TOP + 14, SIZE.w - 28, SIZE.h - 28).lineStyle(3, 0xffffff, 0.8).strokeRect(30, TOP + 30, SIZE.w - 60, SIZE.h - 60);
   scene.tweens.add({ targets: rays, angle: 60, duration: 3000 }); scene.tweens.add({ targets: seal, alpha: 0.34, angle: -90, displayWidth: 780, displayHeight: 780, duration: 700, ease: 'Cubic.out' }); scene.tweens.add({ targets: v, H: 1330 * big, duration: 620, ease: 'Expo.out', onUpdate: frame, onComplete: () => scene.tweens.add({ targets: v, H: 1390 * big, duration: 1600, onUpdate: frame }) });
