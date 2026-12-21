@@ -14,7 +14,7 @@ import { swarm, steer, spinning, spray } from '../animations/swarm.js';
 import { THEMES } from '../animations/spectacle.js';
 import { lens } from '../animations/camera.js';
 import { music, play } from '../audio/sound.js';
-import { canEvolve, evoOf, evolve, heroLevel, heroPower, statsOf } from '../progress/save.js';
+import { canEvolve, evoOf, evolve, heroLevel, heroPower, soulsOf, statsOf } from '../progress/save.js';
 
 const perkOf = (id, evo) => (evo ? `${EVOLUTION[evo].perk}: ${ultimateOf(championById(id), evo).name}.` : '');
 
@@ -72,7 +72,7 @@ export class EvolveScene extends Phaser.Scene {
     text(36, 1000 + FOOT, perkOf(id, next ? evo + 1 : evo), { ...FONT.text(20, (next ?? now).css), wordWrap: { width: 650 } });
 
     const enough = next && lv >= next.level, ok = canEvolve(id);
-    const label = !next ? 'Đã Tới Bậc Cao Nhất' : !enough ? `Cần Cấp ${next.level}, Đang Cấp ${lv}` : `Tiến Hóa: ${next.cost.toLocaleString('vi-VN')} vàng`;
+    const label = !next ? 'Đã Tới Bậc Cao Nhất' : !enough ? `Cần Cấp ${next.level}, Đang Cấp ${lv}` : soulsOf(id) ? `Tiến Hóa: dùng 1 Hồn Tướng (có ${soulsOf(id)})` : `Tiến Hóa: ${next.cost.toLocaleString('vi-VN')} vàng`;
     button(this, 360, 1090 + FOOT, label, () => this.go(id, ok, enough), { w: 640, h: 66, size: 32, primary: ok, enabled: ok });
     button(this, 194, 1156 + FOOT, 'Cường Hóa', () => this.scene.start('Train'), { w: 308, h: 52, size: 25 });
     button(this, 526, 1156 + FOOT, 'Xem Thử Chiêu', () => this.scene.start('Preview', { id, evo: Math.min(MAX_EVO, evo + 1), back: 'Evolve' }), { w: 308, h: 52, size: 25 });

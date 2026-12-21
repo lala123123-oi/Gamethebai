@@ -11,7 +11,8 @@ const KEY = 'tanlua.v1';
 // hall: tướng đứng ở sảnh (chỉ để ngắm, trống thì là người dẫn đường); stage: ải đang chọn; best: ải xa nhất đã mở; heroLv: cấp cường hóa từng tướng; evo: bậc tiến hóa từng tướng; bag: túi đồ
 const fresh = () => ({ captain: null, hall: null, owned: [], team: [null, null, null, null, null, null], level: 1, xp: 0, gold: 0, rich: false, stage: 0, best: 0, speed: 1, heroLv: {}, evo: {}, bag: [], nextUid: 1,
   boss: { level: 1, best: 1, top: 0, day: '', left: 0 }, arena: { cups: 0, best: 0, streak: 0, wins: 0, claimed: 0, rivals: [] }, errands: [null, null, null], errandNames: [],
-  invade: { id: '', force: 1, dealt: 0, claimed: 0, day: '', left: 0, top: 0 } }); // Ma Giáo Xâm Lấn, xem progress/modes.js
+  invade: { id: '', force: 1, dealt: 0, claimed: 0, day: '', left: 0, top: 0 }, // Ma Giáo Xâm Lấn, xem progress/modes.js
+  jade: 1000, souls: {}, pity: 0, pulls: 0 }); // Tầm Bảo Các, xem progress/gacha.js. Bản lưu cũ cũng nhận 1000 Ngọc Linh làm quà mở
 export const save = fresh();
 export const STARTERS = ['thietson', 'thienco', 'hoalinh']; // ba người đầu tiên, một trong số đó dẫn đường
 
@@ -105,10 +106,12 @@ export function levelUp(id) {
   return true;
 }
 // Đủ cấp và đủ vàng để lên bậc kế tiếp chưa
-export const canEvolve = (id) => { const next = EVOLUTION[evoOf(id) + 1]; return !!next && heroLevel(id) >= next.level && canPay(next.cost); };
+// Có Hồn Tướng thì Tiến Hóa dùng một hồn thay cho vàng
+export const soulsOf = (id) => save.souls[id] ?? 0;
+export const canEvolve = (id) => { const next = EVOLUTION[evoOf(id) + 1]; return !!next && heroLevel(id) >= next.level && (soulsOf(id) > 0 || canPay(next.cost)); };
 export function evolve(id) {
   if (evoOf(id) >= MAX_EVO || !canEvolve(id)) return false;
-  pay(EVOLUTION[evoOf(id) + 1].cost);
+  if (soulsOf(id) > 0) save.souls[id]--; else pay(EVOLUTION[evoOf(id) + 1].cost);
   save.evo[id] = evoOf(id) + 1;
   store();
   return true;
@@ -222,9 +225,9 @@ export const enemyPower = (index) => enemySlots(index).reduce((sum, { id, scale:
 }, 0);
 
 // Cộng vàng và kinh nghiệm, trả về số cấp vừa lên
-export function earn({ gold = 0, xp = 0 }) {
+export function earn({ gold = 0, xp = 0, jade = 0 }) {
   let levels = 0;
-  save.gold += gold; save.xp += xp;
+  save.gold += gold; save.xp += xp; save.jade += jade;
   while (save.xp >= xpNeeded(save.level)) { save.xp -= xpNeeded(save.level); save.level++; levels++; }
   return levels;
 }
@@ -236,19 +239,24 @@ export function loot(index, rng = Math.random, rarity) {
   return { item, sold };
 }
 
+// Nhận một tướng mới, đưa vào chỗ trống trong đội nếu có. Đã có rồi thì trả false
+export function recruit(id) {
+  if (save.owned.includes(id)) return false;
+  save.owned.push(id);
+  const empty = (championById(id).row === 'front' ? [0, 2, 1, 4, 3, 5] : [4, 3, 5, 0, 2, 1]).find((i) => !save.team[i]);
+  if (empty !== undefined) save.team[empty] = id;
+  return true;
+}
+
 export function finishStage(index, win, rng = Math.random) {
   const first = win && index === save.best, last = index === STAGES.length - 1;
-  const got = { ...rewardOf(index, win), levels: 0, recruits: [], item: null, sold: 0, end: win ? STAGES[index].end : undefined };
+  const got = { ...rewardOf(index, win), levels: 0, recruits: [], souls: [], item: null, sold: 0, end: win ? STAGES[index].end : undefined };
   if (win && !first) { got.gold = Math.round(got.gold * 0.6); got.xp = Math.round(got.xp * 0.6); }
+  got.jade = win ? (first ? 60 + index * 5 : 5) : 0;
   got.levels = earn(got);
   if (win && (first || rng() < 0.6)) Object.assign(got, loot(index, rng));
   if (first) {
-    for (const id of STAGES[index].recruits) if (!save.owned.includes(id)) {
-      save.owned.push(id);
-      got.recruits.push(id);
-      const empty = (championById(id).row === 'front' ? [0, 2, 1, 4, 3, 5] : [4, 3, 5, 0, 2, 1]).find((i) => !save.team[i]);
-      if (empty !== undefined) save.team[empty] = id;
-    }
+    for (const id of STAGES[index].recruits) if (recruit(id)) got.recruits.push(id); else { save.souls[id] = (save.souls[id] ?? 0) + 1; got.souls.push(id); } // đã có từ Tầm Bảo Các thì nhận một Hồn Tướng
     if (!last) save.stage = save.best = index + 1;
   }
   store();

@@ -476,3 +476,22 @@ for (const f of ['godSkills', 'godTier2', 'godTier3']) {
 }
 for (const f of ['components/BossView', 'animations/bossShow', 'components/DemonView', 'animations/demonShow', 'components/banner']) for (const [, name] of fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/play\('([\w.]+)'\)/g)) assert.ok(SOUNDS[name], `${f}: thiếu tiếng ${name}`);
 console.log('Âm thanh OK.');
+
+// Tầm Bảo Các: tỉ lệ, bảo hiểm 50 lần, quay 10 chắc có món Quý, tướng mới và Hồn Tướng
+{
+  const G = await import('../src/progress/gacha.js');
+  save.jade = 0; save.rich = false; assert.equal(G.pull(1), null);
+  save.jade = 1e7; save.pity = 0; save.souls = {};
+  const count = [0, 0, 0, 0]; let maxGap = 0, gap = 0;
+  for (let i = 0; i < 4000; i++) { const [g] = G.pull(1); count[g.tier]++; gap = g.tier === 3 ? 0 : gap + 1; maxGap = Math.max(maxGap, gap); }
+  assert.ok(maxGap < G.PITY, `bảo hiểm: ${maxGap}`);
+  assert.ok(count[3] / 4000 > 0.03 && count[3] / 4000 < 0.07, `Tuyệt ${count[3]}`);
+  for (let i = 0; i < 300; i++) assert.ok(G.pull(10).some((g) => g.tier >= 2));
+  assert.equal(save.jade, 1e7 - 4000 * G.PULL - 300 * G.TEN);
+  const id = 'tuhu'; save.owned = save.owned.filter((x) => x !== id); let k = 0;
+  const [h] = G.pull(1, () => (k++ < 3 ? 0.01 : 0.5)); assert.ok(h.kind === 'hero' && save.owned.includes(h.id));
+  // Hồn Tướng: Tiến Hóa dùng một hồn thay vàng
+  const who = save.owned[0]; save.heroLv[who] = 30; save.evo[who] = 0; save.souls[who] = 1; save.gold = 0;
+  assert.ok(evolve(who)); assert.equal(save.souls[who], 0); assert.equal(save.gold, 0); assert.equal(evolve(who), false);
+  console.log('Tầm Bảo Các OK:', count.map((c) => (c / 40).toFixed(1) + '%').join(' '));
+}

@@ -10,6 +10,8 @@ import { music, play } from '../audio/sound.js';
 import { save, store, teamPower, enemyPower, hallHero, turnHall, canEvolve } from '../progress/save.js';
 import { LAYERS, bossTries, errandReady, invadeState, layersBroken } from '../progress/modes.js';
 import { artUrl } from '../assets/artFiles.js';
+import { jade } from './GachaScene.js';
+import { canPull } from '../progress/gacha.js';
 import { STAGES } from '../progress/stages.js';
 
 // Người đứng trên bệ đá trong phong cảnh; máy dài thì người cao theo, các khung bên dưới dời xuống đáy
@@ -59,6 +61,15 @@ export class HomeScene extends Phaser.Scene {
       tappable(box, () => this.scene.start('Invade'));
       if (st.open) this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
       if (ready) dot(x + 42, y - 44);
+    }
+    // Tầm Bảo Các ngay dưới: rương nhỏ, đủ Ngọc Linh quay 10 lần thì chấm đỏ
+    {
+      const x = 64, y = 384 + HEAD * 0.6, g = this.add.graphics(), P = (pts) => pts.map(([a, b]) => ({ x: a, y: b }));
+      g.fillStyle(0x0d0708).fillPoints(P([[-40, -14], [40, -14], [36, 26], [-36, 26]]), true).fillStyle(0x6a3a1c).fillPoints(P([[-36, -10], [36, -10], [32, 22], [-32, 22]]), true).fillStyle(0xd0a45a).fillRect(-36, 2, 72, 5);
+      g.fillStyle(0x0d0708).fillPoints(P([[-42, -12], [42, -12], [34, -34], [-34, -34]]), true).fillStyle(0x7a4422).fillPoints(P([[-38, -15], [38, -15], [31, -31], [-31, -31]]), true).fillStyle(0xd0a45a).fillPoints(P([[-12, -15], [12, -15], [9, -33], [-9, -33]]), true);
+      const box = this.add.container(x, y, [this.add.image(0, -6, 'glow').setDisplaySize(170, 170).setTint(0x3a2a0c).setAlpha(0.9), this.add.image(0, -10, 'glow').setDisplaySize(90, 90).setTint(0xffc83a).setBlendMode('ADD').setAlpha(0.6), g, jade(this, 0, 0, 9), this.add.text(0, 46, 'Tầm Bảo', FONT.text(21, '#ffe2a8', true)).setOrigin(0.5).setStroke('#14090c', 6)]).setSize(112, 112);
+      tappable(box, () => this.scene.start('Gacha'));
+      if (canPull(10) && !save.rich) dot(x + 42, y - 44);
     }
 
     const s = STAGES[save.stage], fresh = s.recruits.filter((id) => !save.owned.includes(id)), prize = fresh.length ? `, thắng được ${fresh.map((id) => championById(id).name).join(' và ')}` : '';

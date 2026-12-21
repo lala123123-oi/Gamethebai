@@ -124,7 +124,7 @@ export class ErrandScene extends Phaser.Scene {
     if (!got) return;
     play('win'); play('coin');
     const h = 330 + got.loot.length * 84, veil = this.add.rectangle(360, 640, 720, 2000, 0x0d0708, 0.8).setDepth(3000).setInteractive(), box = this.add.container(360, 600).setDepth(3001).setScale(0.7).setAlpha(0);
-    const pay = this.add.text(0, -h / 2 + 136, `Vàng +${n(got.gold)}    Kinh nghiệm +${n(got.xp)}${got.levels ? `    Lên cấp ${save.level}!` : ''}`, FONT.text(24, '#ffd98a', true)).setOrigin(0.5);
+    const pay = this.add.text(0, -h / 2 + 136, `Vàng +${n(got.gold)}    Kinh nghiệm +${n(got.xp)}    Ngọc Linh +${got.jade}${got.levels ? `    Lên cấp ${save.level}!` : ''}`, FONT.text(24, '#ffd98a', true)).setOrigin(0.5);
     box.add([panel(this, -300, -h / 2, 600, h, { alpha: 1 }), this.add.text(0, -h / 2 + 62, 'Đã Trở Về', FONT.title(64, '#ffd27a')).setOrigin(0.5), pay.setScale(Math.min(1, 560 / pay.width))]);
     got.loot.forEach(({ item, sold }, k) => {
       const y = -h / 2 + 206 + k * 84, t = this.add.text(-190, y, sold ? `${itemName(item)}: túi đầy, đổi lấy ${sold} vàng` : itemName(item), FONT.text(24, RARITY[item.rarity].css, true)).setOrigin(0, 0.5);

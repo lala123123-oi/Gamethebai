@@ -38,6 +38,7 @@ export function bossReward(level, damage) {
 }
 export function finishBoss(level, damage, win, paid, rng = Math.random) {
   const got = { ...bossReward(level, damage), levels: 0, loot: [], record: damage > save.boss.top, unlocked: win && level === save.boss.best, paid };
+  got.jade = paid ? 15 + (got.unlocked ? 15 : 0) : 0;
   if (!paid) Object.assign(got, { gold: 0, xp: 0, items: 0 });
   got.levels = earn(got);
   for (let i = 0; i < got.items; i++) got.loot.push(loot(bossStage(level), rng));
@@ -81,7 +82,7 @@ export const streakBonus = (streak) => ({ gold: 1 + 0.2 * Math.min(5, streak), c
 export const arenaGold = (cups) => Math.round(110 * arenaForce(Math.max(0, cups)).k ** 0.85);
 export function finishArena(rival, win, rng = Math.random) {
   const a = save.arena, t = TIERS[rival.tier], before = a.cups, bonus = streakBonus(a.streak), base = arenaGold(a.cups + t.off) * (win ? bonus.gold : 0.25);
-  const got = { gold: Math.round(base), xp: Math.round(base * 0.7), levels: 0, loot: [], promoted: null, streak: win ? a.streak + 1 : 0 };
+  const got = { gold: Math.round(base), xp: Math.round(base * 0.7), jade: win ? 10 : 0, levels: 0, loot: [], promoted: null, streak: win ? a.streak + 1 : 0 };
   a.streak = got.streak;
   a.cups = Math.max(0, a.cups + (win ? t.win + bonus.cups : -t.lose)); got.cups = a.cups - before;
   if (win) a.wins++;
@@ -89,7 +90,7 @@ export function finishArena(rival, win, rng = Math.random) {
   const rank = rankAt(a.cups), stage = Math.min(STAGES.length - 1, rank * 3);
   if (rank > a.claimed) { // lên hạng lần đầu: rương thưởng
     got.promoted = rank; a.claimed = rank;
-    got.chest = 400 * rank * rank; got.gold += got.chest;
+    got.chest = 400 * rank * rank; got.gold += got.chest; got.jade = 100 * rank;
     got.loot.push(loot(stage, rng), loot(stage, rng));
   } else if (win && got.streak % 3 === 0) got.loot.push(loot(stage, rng)); // cứ ba trận thắng liền thì một món đồ
   got.levels = earn(got);
@@ -130,7 +131,7 @@ export const errandReady = (now) => save.errands.some((e, i) => e && errandLeft(
 export function takeErrand(i, now, rng = Math.random) {
   const e = save.errands[i];
   if (!e || errandLeft(i, now) > 0) return null;
-  const got = { ...e.pay, levels: earn(e.pay), loot: Array.from({ length: e.pay.items }, () => loot(Math.min(save.best, STAGES.length - 1), rng)) };
+  const got = { ...e.pay, jade: 15, levels: earn({ ...e.pay, jade: 15 }), loot: Array.from({ length: e.pay.items }, () => loot(Math.min(save.best, STAGES.length - 1), rng)) };
   save.errands[i] = null; save.errandNames[i] = null;
   store();
   return got;
@@ -188,10 +189,11 @@ export function finishInvade(damage, paid, rng = Math.random) {
     s.dealt += damage;
     got.record = damage > s.top; s.top = Math.max(s.top, damage);
     const base = layerPrize(s.force, 0); // công đánh: mỗi trận có chút quà theo sát thương, tối đa bằng quà tầng đầu
+    got.jade = 10;
     got.gold = Math.round(Math.min(1, damage / layerHp(s.force, 0)) * base.gold * 0.3); got.xp = Math.round(Math.min(1, damage / layerHp(s.force, 0)) * base.xp * 0.3);
     for (let i = before; i < layersBroken(s.force, s.dealt); i++) {
       const p = layerPrize(s.force, i);
-      got.layers.push(i + 1); got.gold += p.gold; got.xp += p.xp;
+      got.layers.push(i + 1); got.gold += p.gold; got.xp += p.xp; got.jade += 30;
       if (p.rarity !== null) got.loot.push(loot(Math.min(save.best, STAGES.length - 1), rng, p.rarity));
     }
     s.claimed = layersBroken(s.force, s.dealt);

@@ -224,7 +224,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.mode === 'arena') return this.arenaResult(win);
     const got = finishStage(this.stage, win);
     this.board({
-      title: win ? 'Chiến Thắng' : 'Thất Bại', win, got, line: got.end ?? (win ? 'Bóng tro đã tan.' : 'Lửa lụi dần. Đổi đội hình rồi thử lại nhé.'), loot: got.item ? [got] : [], recruits: got.recruits,
+      title: win ? 'Chiến Thắng' : 'Thất Bại', win, got, line: got.end ?? (win ? 'Bóng tro đã tan.' : 'Lửa lụi dần. Đổi đội hình rồi thử lại nhé.'), loot: got.item ? [got] : [], recruits: got.recruits, notes: got.souls.map((id) => [`${championById(id).name} đã có, nhận 1 Hồn Tướng`, '#d8b0ff']),
       main: [save.stage !== this.stage ? 'Ải Tiếp Theo' : 'Đấu Lại', () => this.scene.restart({})], left: ['Xếp Đội', () => this.scene.start('Formation', {})],
     });
   }
@@ -266,7 +266,7 @@ export class BattleScene extends Phaser.Scene {
     box.add(panel(this, -310, top, 620, h, { alpha: 1 }));
     text(top + 70, title, FONT.title(80, win ? '#ffd27a' : '#c4705c'));
     text(top + 138, line, FONT.text(24));
-    text(top + 178, `Vàng +${got.gold.toLocaleString('vi-VN')}    Kinh nghiệm +${got.xp.toLocaleString('vi-VN')}${got.levels ? `    Lên cấp ${save.level}!` : ''}`, FONT.text(24, '#ffd98a', true));
+    text(top + 178, `Vàng +${got.gold.toLocaleString('vi-VN')}    Kinh nghiệm +${got.xp.toLocaleString('vi-VN')}${got.jade ? `    Ngọc Linh +${got.jade}` : ''}${got.levels ? `    Lên cấp ${save.level}!` : ''}`, FONT.text(24, '#ffd98a', true));
     let y = top + 200;
     for (const [value, color] of notes) { text(y + 18, value, FONT.text(24, color, true)); y += 34; }
     for (const { item, sold } of loot) {
