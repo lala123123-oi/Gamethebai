@@ -19,7 +19,7 @@ export function queueDemon(scene) {
 const TALL = 470, ORBIT = 9, WIDE = 690;
 export class DemonView {
   // run: { force, before }: sức đợt và sát thương đã gây trước trận này, để biết đang ở tầng nào
-  constructor(scene, unit, run, y = 366 + HEAD * 0.45) {
+  constructor(scene, unit, run, y = 340 + HEAD * 0.45) {
     const x = 360, color = 0xff1a3a;
     Object.assign(this, { scene, uid: unit.uid, side: unit.side, home: { x, y }, dir: 1, color, base: null, evo: 0, isBoss: true, staged: false, time: 0, run, kick: 0 });
     this.max = unit.champ.stats.hp;

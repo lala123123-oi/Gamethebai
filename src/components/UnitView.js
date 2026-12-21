@@ -14,7 +14,7 @@ const LANE_X = [122, 360, 598];
 // Máy dài thì các hàng giãn ra, tâm sân vẫn ở y = 558
 const rows = (a, b, c, d) => ({ enemy: { back: a + HEAD * 0.85, front: b + HEAD * 0.5 }, ally: { front: c + FOOT * 0.35, back: d + FOOT * 0.75 } });
 // Lá bài phóng to bao nhiêu. tight: màn Xem Chiêu có khung chữ to nên bài nhỏ hơn chút. STAGE: lúc lên sân khấu của tuyệt kỹ, bài xếp sát nhau
-const ROOMY = { k: 1.42, y: rows(226, 470, 746, 990) }, TIGHT = { k: 1.29, y: rows(218, 440, 674, 896) }, STAGE = 1.2;
+const ROOMY = { k: 1.3, y: rows(214, 474, 742, 1000) }, TIGHT = { k: 1.18, y: rows(214, 444, 670, 904) }, STAGE = 1.2;
 
 export class UnitView {
   // ash: địch là bóng tro (đi ải), hay là đội của người khác (đấu trường)

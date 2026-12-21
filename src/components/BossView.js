@@ -22,7 +22,7 @@ const SPOTS = [...LEFT, [0, -34, 0.64, 0, 0, 90], ...LEFT.map(([x, y, k, a, bx, 
 const CUT_ORDER = [0, 5, 3, 8, 1, 6, 2, 7, 4], SEGS = 9, MID = 4, WIDE = 690;
 
 export class BossView {
-  constructor(scene, unit, level, y = 366 + HEAD * 0.45) {
+  constructor(scene, unit, level, y = 336 + HEAD * 0.45) {
     const x = 360, color = THEMES[unit.champ.id].colors[0];
     Object.assign(this, { scene, uid: unit.uid, side: unit.side, home: { x, y }, dir: 1, color, base: null, evo: 0, isBoss: true, staged: false, time: Math.random() * 9, rise: 0 });
     this.beast = scene.add.container(x, y);
